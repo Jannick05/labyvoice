@@ -89,8 +89,8 @@ public final class TalkersScreen extends Compat.ClearScreen {
         @Override
         protected void onDrag(MouseButtonEvent event, double dx, double dy) {
             var window = Minecraft.getInstance().getWindow();
-            Talkers.x = Math.clamp((event.x() - grabX) / (window.getGuiScaledWidth() - getWidth()), 0, 1);
-            Talkers.y = Math.clamp((event.y() - grabY) / (window.getGuiScaledHeight() - getHeight()), 0, 1);
+            Talkers.x = Math.clamp((event.x() - grabX - Talkers.MARGIN) / (window.getGuiScaledWidth() - getWidth() - 2 * Talkers.MARGIN), 0, 1);
+            Talkers.y = Math.clamp((event.y() - grabY - Talkers.MARGIN) / (window.getGuiScaledHeight() - getHeight() - 2 * Talkers.MARGIN), 0, 1);
             place();
         }
 

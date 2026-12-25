@@ -18,7 +18,7 @@ import java.util.Properties;
 /** The movable box with the players who are talking nearby, and the settings of LabyVoice. */
 public final class Talkers {
     static final int MIN_RANGE = 8, MAX_RANGE = 32; // the limits of LabyMod's own "Proximity Range"
-    static final int ROW = 12;
+    static final int HEAD = 14, ROW = 17, MARGIN = 4;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("labyvoice.properties");
 
     /** How far away LabyMod users can be heard, in blocks. */
@@ -26,7 +26,7 @@ public final class Talkers {
     /** 0 is the left or top edge of the screen and 1 the right or bottom edge, so it fits every window size. */
     public static double x = 0, y = 0.3;
 
-    record Box(int x, int y, int width, int height, List<AbstractClientPlayer> players) {
+    record Box(int x, int y, int width, int height, boolean right, List<AbstractClientPlayer> players) {
     }
 
     /** What to show right now, or null for nothing. */
@@ -50,10 +50,10 @@ public final class Talkers {
 
     static Box box(List<AbstractClientPlayer> players) {
         Minecraft mc = Minecraft.getInstance();
-        int width = players.stream().mapToInt(player -> mc.font.width(player.getScoreboardName())).max().orElse(0) + 16;
-        int height = players.size() * ROW;
-        return new Box((int) Math.round(x * (mc.getWindow().getGuiScaledWidth() - width)),
-                (int) Math.round(y * (mc.getWindow().getGuiScaledHeight() - height)), width, height, players);
+        int width = players.stream().mapToInt(player -> mc.font.width(player.getScoreboardName())).max().orElse(0) + HEAD + 4;
+        int height = players.size() * ROW - (ROW - HEAD);
+        return new Box(MARGIN + (int) Math.round(x * (mc.getWindow().getGuiScaledWidth() - width - 2 * MARGIN)),
+                MARGIN + (int) Math.round(y * (mc.getWindow().getGuiScaledHeight() - height - 2 * MARGIN)), width, height, x > 0.5, players);
     }
 
     static void load() {

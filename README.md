@@ -4,16 +4,16 @@ Tillæg til [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat), så
 
 | Minecraft | Jar |
 |---|---|
-| 1.21.11 | `labyvoice-mc1.21.11-1.2.0.jar` |
-| 26.1 - 26.2 | `labyvoice-mc26.1-1.2.0.jar` |
-| 26.3 og nyere | `labyvoice-mc26.4.1-1.2.0.jar` |
+| 1.21.11 | `labyvoice-mc1.21.11-1.2.1.jar` |
+| 26.1 - 26.2 | `labyvoice-mc26.1-1.2.1.jar` |
+| 26.3 og nyere | `labyvoice-mc26.4.1-1.2.1.jar` |
 
 1. Læg den rigtige jar i `mods` sammen med Fabric API og Simple Voice Chat 2.6 eller nyere. Fjern ældre LabyVoice-filer.
 2. LabyMod skal være installeret på maskinen, fordi modden henter `voicechat.jar` derfra. Ellers læg filen i `<spilmappe>/labyvoice/voicechat.jar`.
 3. Åbn Simple Voice Chats menu (V, hvis du ikke har ændret tasten), og gennemfør Simple Voice Chats opsætning. Før det er gjort, er lyden slået fra.
 
 Mikrofon, højttaler, tale-tast og lydstyrke pr. spiller indstilles i Simple Voice Chats menu.
-Når nogen i nærheden taler, viser en lille boks deres navn og hoved. Åbn Simple Voice Chats menu, og tryk `LabyVoice: widget and range` for at trække boksen på plads og vælge, hvor langt væk du kan høre LabyMod-brugere (8-32 blokke, som i LabyMod). Rækkevidden ændrer kun, hvad du selv hører. Boksen skjules sammen med Simple Voice Chats egne ikoner.
+Når nogen i nærheden taler, vises deres navn og hoved med en grøn ring. Åbn Simple Voice Chats menu, og tryk `LabyVoice: widget and range` for at trække boksen på plads og vælge, hvor langt væk du kan høre LabyMod-brugere (8-32 blokke, som i LabyMod). Rækkevidden ændrer kun, hvad du selv hører. Boksen skjules sammen med Simple Voice Chats egne ikoner.
 
 På servere med Simple Voice Chat holder LabyVoice pause. Grupper og optagelse virker ikke med LabyMod-brugere.
 

@@ -78,21 +78,15 @@ public class ScreensTest implements FabricClientGameTest {
         }
     }
 
-    /** A friend talks 10 blocks away: the box shows them, can be moved, and follows the chosen range. */
+    /** Friends talk 5 and 10 blocks away: the box shows them, can be moved, and follows the chosen range. */
     private static void talkers(ClientGameTestContext context) {
-        UUID friend = UUID.randomUUID();
-        context.runOnClient(mc -> {
-            var player = new RemotePlayer(mc.level, new GameProfile(friend, "LabyFriend"));
-            player.setId(1_000_000);
-            player.setPos(mc.player.getX() + 10, mc.player.getY(), mc.player.getZ());
-            mc.level.addEntity(player);
-        });
-        talk(context, friend);
+        UUID near = friend(context, "Bo", 5), far = friend(context, "LabyFriend", 10);
+        talk(context, near, far);
         context.takeScreenshot("talking");
         context.runOnClient(mc -> {
-            if (Talkers.talking(mc).size() != 1) throw new AssertionError("friend is not shown as talking");
+            if (Talkers.talking(mc).size() != 2) throw new AssertionError("friends are not shown as talking");
             Talkers.range = 9;
-            if (!Talkers.talking(mc).isEmpty()) throw new AssertionError("shown outside the range");
+            if (Talkers.talking(mc).size() != 1) throw new AssertionError("shown outside the range");
             Talkers.range = 24;
         });
         // Open the screen the way a player does, through the button in Simple Voice Chat's menu
@@ -118,13 +112,26 @@ public class ScreensTest implements FabricClientGameTest {
                 throw new AssertionError(e);
             }
         });
-        talk(context, friend);
+        talk(context, near, far);
         context.takeScreenshot("moved");
     }
 
-    private static void talk(ClientGameTestContext context, UUID player) {
+    private static UUID friend(ClientGameTestContext context, String name, int distance) {
+        UUID id = UUID.randomUUID();
+        context.runOnClient(mc -> {
+            var player = new RemotePlayer(mc.level, new GameProfile(id, name));
+            player.setId(1_000_000 + distance);
+            player.setPos(mc.player.getX() + distance, mc.player.getY(), mc.player.getZ());
+            mc.level.addEntity(player);
+        });
+        return id;
+    }
+
+    private static void talk(ClientGameTestContext context, UUID... players) {
         for (int i = 0; i < 20; i++) {
-            context.runOnClient(mc -> play(player));
+            context.runOnClient(mc -> {
+                for (UUID player : players) play(player);
+            });
             context.waitTick();
         }
     }

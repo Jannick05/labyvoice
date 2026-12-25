@@ -31,11 +31,16 @@ final class Compat {
     }
 
     private static void draw(GuiGraphics graphics, Talkers.Box box) {
-        graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), 0x90000000);
-        int y = box.y() + 2;
+        var font = Minecraft.getInstance().font;
+        int y = box.y();
         for (var player : box.players()) {
-            PlayerFaceRenderer.draw(graphics, player.getSkin(), box.x() + 2, y, 8);
-            graphics.drawString(Minecraft.getInstance().font, player.getScoreboardName(), box.x() + 13, y, 0xFFFFFFFF);
+            String name = player.getScoreboardName();
+            // The heads follow the nearest side of the screen
+            int head = box.right() ? box.x() + box.width() - Talkers.HEAD : box.x();
+            int text = box.right() ? head - 4 - font.width(name) : head + Talkers.HEAD + 4;
+            graphics.fill(head, y, head + Talkers.HEAD, y + Talkers.HEAD, 0xFF55FF55); // green ring around the head
+            PlayerFaceRenderer.draw(graphics, player.getSkin(), head + 1, y + 1, Talkers.HEAD - 2);
+            graphics.drawString(font, name, text, y + 3, 0xFFFFFFFF);
             y += Talkers.ROW;
         }
     }
@@ -61,6 +66,7 @@ final class Compat {
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             draw(graphics, box);
+            graphics.renderOutline(getX() - 2, getY() - 2, getWidth() + 4, getHeight() + 4, 0xA0FFFFFF); // shows what to drag
         }
     }
 }
