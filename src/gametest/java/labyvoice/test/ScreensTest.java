@@ -12,6 +12,9 @@ import de.maxhenkel.voicechat.gui.volume.AdjustVolumesScreen;
 import de.maxhenkel.voicechat.voice.client.ClientManager;
 import de.maxhenkel.voicechat.voice.client.ClientVoicechat;
 import de.maxhenkel.voicechat.voice.client.KeyEvents;
+import de.maxhenkel.voicechat.voice.client.MicThread;
+import de.maxhenkel.voicechat.voice.client.MicrophoneActivationType;
+import de.maxhenkel.voicechat.voice.client.microphone.Microphone;
 import de.maxhenkel.voicechat.voice.client.speaker.ALSpeakerBase;
 import de.maxhenkel.voicechat.voice.common.PlayerState;
 import labyvoice.PlayerStates;
@@ -35,6 +38,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.Map;
 import java.util.Properties;
@@ -76,6 +80,7 @@ public class ScreensTest implements FabricClientGameTest {
             context.waitTicks(10);
             context.takeScreenshot("volumes");
             context.setScreen(() -> null);
+            microphone(context);
             talkers(context);
             // Silent audio through the real playback path
             UUID self = context.computeOnClient(mc -> mc.player.getUUID());
@@ -88,6 +93,62 @@ public class ScreensTest implements FabricClientGameTest {
                 if (channel == null || channel.isClosed() || channel.getSpeaker() == null) throw new AssertionError("voice was not played");
                 System.out.println("LabyVoice test passed"); // Fabric's test tool sometimes hangs after this, while closing the world
             });
+        }
+    }
+
+    /** Holding push to talk sends your voice, but not while the chat is open. */
+    private static void microphone(ClientGameTestContext context) {
+        MicThread mic = context.computeOnClient(mc -> {
+            VoicechatClient.CLIENT_CONFIG.microphoneActivationType.set(MicrophoneActivationType.PTT);
+            KeyEvents.KEY_PTT.setKey(InputConstants.getKey("key.keyboard.y"));
+            KeyMapping.resetMapping();
+            Object fake = Proxy.newProxyInstance(Microphone.class.getClassLoader(), new Class[]{Microphone.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "isStarted" -> true;
+                case "available" -> 960;
+                case "read" -> {
+                    Thread.sleep(20);
+                    yield new short[960];
+                }
+                default -> null;
+            });
+            try {
+                MicThread thread = new MicThread(ClientManager.getClient(), null, error -> {
+                });
+                Field field = MicThread.class.getDeclaredField("mic");
+                field.setAccessible(true);
+                field.set(thread, fake);
+                thread.start();
+                return thread;
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+        context.waitTicks(10);
+        sending(mic, false, "without the key");
+        context.getInput().holdKey(KeyEvents.KEY_PTT);
+        context.waitTicks(10);
+        sending(mic, true, "with the key");
+        context.getInput().pressKey(options -> options.keyChat);
+        context.waitForScreen(ChatScreen.class);
+        context.waitTicks(10);
+        sending(mic, false, "in the chat");
+        context.setScreen(() -> null);
+        context.waitTicks(10);
+        sending(mic, true, "after the chat");
+        context.getInput().releaseKey(KeyEvents.KEY_PTT);
+        context.waitTicks(20);
+        sending(mic, false, "after the key");
+        context.runOnClient(mc -> mic.close());
+    }
+
+    private static void sending(MicThread mic, boolean expected, String when) {
+        try {
+            Field sent = MicThread.class.getDeclaredField("hasSentAudio");
+            sent.setAccessible(true);
+            System.out.println("LabyVoice mic " + when + ": " + mic.isTalking() + ", " + sent.getBoolean(mic));
+            if (mic.isTalking() != expected || sent.getBoolean(mic) != expected) throw new AssertionError("wrong microphone state " + when);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
         }
     }
 

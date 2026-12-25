@@ -11,9 +11,11 @@ import labyvoice.mixin.ClientVoicechatAccessor;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.world.entity.player.Player;
@@ -34,6 +36,8 @@ public class LabyVoice implements ClientModInitializer {
 
     /** True while LabyMod's voice chat is in use instead of a Simple Voice Chat server. */
     public static volatile boolean active;
+    /** The chat or other menu that is open, or null. Nobody hears you meanwhile. */
+    public static volatile Screen menu;
     private static Voice voice;
 
     private final Map<UUID, PlayerState> listed = new HashMap<>();
@@ -56,6 +60,12 @@ public class LabyVoice implements ClientModInitializer {
         Compat.registerHud();
         TalkersScreen.addButton();
         VolumeScreen.addClicks();
+        ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+            menu = screen;
+            ScreenEvents.remove(screen).register(closed -> {
+                if (menu == closed) menu = null;
+            });
+        });
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> start(mc, game.resolve("labyvoice")));
     }
 
