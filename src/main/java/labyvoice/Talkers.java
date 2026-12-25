@@ -1,0 +1,83 @@
+package labyvoice;
+
+import de.maxhenkel.voicechat.VoicechatClient;
+import de.maxhenkel.voicechat.voice.client.ClientManager;
+import de.maxhenkel.voicechat.voice.client.ClientVoicechat;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Properties;
+
+/** The movable box with the players who are talking nearby, and the settings of LabyVoice. */
+public final class Talkers {
+    static final int MIN_RANGE = 8, MAX_RANGE = 32; // the limits of LabyMod's own "Proximity Range"
+    static final int ROW = 12;
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("labyvoice.properties");
+
+    /** How far away LabyMod users can be heard, in blocks. */
+    public static volatile int range = 24;
+    /** 0 is the left or top edge of the screen and 1 the right or bottom edge, so it fits every window size. */
+    public static double x = 0, y = 0.3;
+
+    record Box(int x, int y, int width, int height, List<AbstractClientPlayer> players) {
+    }
+
+    /** What to show right now, or null for nothing. */
+    static Box current() {
+        Minecraft mc = Minecraft.getInstance();
+        // The settings screen shows its own example box, and Simple Voice Chat's "hide icons" hides this too
+        if (mc.level == null || mc.player == null || TalkersScreen.open || VoicechatClient.CLIENT_CONFIG.hideIcons.get()) return null;
+        List<AbstractClientPlayer> players = talking(mc);
+        return players.isEmpty() ? null : box(players);
+    }
+
+    public static List<AbstractClientPlayer> talking(Minecraft mc) {
+        ClientVoicechat client = ClientManager.getClient();
+        if (client == null) return List.of();
+        // A real Simple Voice Chat server decides the range itself
+        return mc.level.players().stream()
+                .filter(player -> player != mc.player && client.getTalkCache().isTalking(player.getUUID()))
+                .filter(player -> !LabyVoice.active || player.distanceTo(mc.player) <= range)
+                .limit(8).toList();
+    }
+
+    static Box box(List<AbstractClientPlayer> players) {
+        Minecraft mc = Minecraft.getInstance();
+        int width = players.stream().mapToInt(player -> mc.font.width(player.getScoreboardName())).max().orElse(0) + 16;
+        int height = players.size() * ROW;
+        return new Box((int) Math.round(x * (mc.getWindow().getGuiScaledWidth() - width)),
+                (int) Math.round(y * (mc.getWindow().getGuiScaledHeight() - height)), width, height, players);
+    }
+
+    static void load() {
+        if (!Files.exists(FILE)) return;
+        try (Reader reader = Files.newBufferedReader(FILE)) {
+            Properties file = new Properties();
+            file.load(reader);
+            range = Math.clamp(Integer.parseInt(file.getProperty("range", "24")), MIN_RANGE, MAX_RANGE);
+            x = Math.clamp(Double.parseDouble(file.getProperty("x", "0")), 0, 1);
+            y = Math.clamp(Double.parseDouble(file.getProperty("y", "0.3")), 0, 1);
+        } catch (IOException | IllegalArgumentException e) {
+            LabyVoice.LOG.warn("Could not read {}, using the default for the rest", FILE, e);
+        }
+    }
+
+    static void save() {
+        Properties file = new Properties();
+        file.setProperty("range", String.valueOf(range));
+        file.setProperty("x", String.valueOf(x));
+        file.setProperty("y", String.valueOf(y));
+        try (Writer writer = Files.newBufferedWriter(FILE)) {
+            file.store(writer, "LabyVoice");
+        } catch (IOException e) {
+            LabyVoice.LOG.error("Could not save {}", FILE, e);
+        }
+    }
+}

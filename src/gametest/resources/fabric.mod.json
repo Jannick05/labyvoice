@@ -1,0 +1,2 @@
+{ "schemaVersion": 1, "id": "labyvoice-test", "version": "1", "environment": "client",
+  "entrypoints": { "fabric-client-gametest": ["labyvoice.test.ScreensTest"] }, "mixins": ["labyvoice-test.mixins.json"] }

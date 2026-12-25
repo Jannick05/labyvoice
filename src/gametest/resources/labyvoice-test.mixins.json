@@ -1,0 +1,1 @@
+{ "required": true, "package": "labyvoice.test.mixin", "compatibilityLevel": "JAVA_21", "client": ["ForceActive"], "injectors": { "defaultRequire": 1 } }

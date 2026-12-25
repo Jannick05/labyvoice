@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "labyvoice",
+  "version": "${version}",
+  "name": "LabyVoice",
+  "description": "Lets Simple Voice Chat talk to LabyMod voice chat users on servers without Simple Voice Chat.",
+  "environment": "client",
+  "entrypoints": { "client": ["labyvoice.LabyVoice"], "voicechat": ["labyvoice.MicPlugin"] },
+  "mixins": ["labyvoice.mixins.json"],
+  "depends": { "fabricloader": ">=0.18.1", "fabric-api": "*", "voicechat": ">=${voicechat}", "minecraft": "${minecraft}", "java": ">=${java}" }
+}

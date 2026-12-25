@@ -1,0 +1,179 @@
+package labyvoice.test;
+
+import net.minecraft.client.Minecraft;
+import labyvoice.LabyVoice;
+import java.nio.file.Path;
+import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.platform.InputConstants;
+import de.maxhenkel.voicechat.VoicechatClient;
+import de.maxhenkel.voicechat.gui.VoiceChatScreen;
+import de.maxhenkel.voicechat.gui.VoiceChatSettingsScreen;
+import de.maxhenkel.voicechat.gui.volume.AdjustVolumesScreen;
+import de.maxhenkel.voicechat.voice.client.ClientManager;
+import de.maxhenkel.voicechat.voice.client.ClientVoicechat;
+import de.maxhenkel.voicechat.voice.client.KeyEvents;
+import de.maxhenkel.voicechat.voice.common.PlayerState;
+import labyvoice.PlayerStates;
+import labyvoice.Talkers;
+import labyvoice.TalkersScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.player.RemotePlayer;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.util.Properties;
+import java.util.UUID;
+
+public class ScreensTest implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        context.runOnClient(ScreensTest::startTwice);
+        context.runOnClient(mc -> VoicechatClient.CLIENT_CONFIG.onboardingFinished.set(true));
+        try (var world = context.worldBuilder().create()) {
+            context.waitTicks(40);
+            context.runOnClient(mc -> {
+                dropConnection();
+                if (ClientManager.getClient().getConnection() != null) throw new AssertionError("expected no Simple Voice Chat server");
+                if (ClientManager.getPlayerStateManager().isDisconnected()) throw new AssertionError("shown as disconnected");
+                UUID friend = UUID.randomUUID();
+                ((PlayerStates) ClientManager.getPlayerStateManager()).labyvoice$states().put(friend, new PlayerState(friend, "LabyFriend", false, false));
+            });
+            context.waitTicks(40);
+            context.runOnClient(mc -> {
+                if (ClientManager.getPlayerStateManager().isDisabled()) throw new AssertionError("sound did not start");
+                KeyEvents.KEY_GROUP.setKey(InputConstants.getKey("key.keyboard.j"));
+                KeyMapping.resetMapping();
+            });
+            context.takeScreenshot("hud");
+            context.getInput().pressKey(KeyEvents.KEY_GROUP); // would crash without a server connection
+            context.waitTicks(5);
+            context.getInput().pressKey(KeyEvents.KEY_VOICE_CHAT);
+            context.waitForScreen(VoiceChatScreen.class);
+            context.waitTicks(5);
+            context.takeScreenshot("menu");
+            context.setScreen(() -> new VoiceChatSettingsScreen());
+            context.waitTicks(10);
+            context.takeScreenshot("settings");
+            context.setScreen(() -> new AdjustVolumesScreen());
+            context.waitTicks(10);
+            context.takeScreenshot("volumes");
+            context.setScreen(() -> null);
+            talkers(context);
+            // Silent audio through the real playback path
+            UUID self = context.computeOnClient(mc -> mc.player.getUUID());
+            for (int i = 0; i < 20; i++) {
+                context.runOnClient(mc -> play(self));
+                context.waitTick();
+            }
+            context.runOnClient(mc -> {
+                var channel = ClientManager.getClient().getAudioChannels().get(self);
+                if (channel == null || channel.isClosed() || channel.getSpeaker() == null) throw new AssertionError("voice was not played");
+            });
+        }
+    }
+
+    /** A friend talks 10 blocks away: the box shows them, can be moved, and follows the chosen range. */
+    private static void talkers(ClientGameTestContext context) {
+        UUID friend = UUID.randomUUID();
+        context.runOnClient(mc -> {
+            var player = new RemotePlayer(mc.level, new GameProfile(friend, "LabyFriend"));
+            player.setId(1_000_000);
+            player.setPos(mc.player.getX() + 10, mc.player.getY(), mc.player.getZ());
+            mc.level.addEntity(player);
+        });
+        talk(context, friend);
+        context.takeScreenshot("talking");
+        context.runOnClient(mc -> {
+            if (Talkers.talking(mc).size() != 1) throw new AssertionError("friend is not shown as talking");
+            Talkers.range = 9;
+            if (!Talkers.talking(mc).isEmpty()) throw new AssertionError("shown outside the range");
+            Talkers.range = 24;
+        });
+        // Open the screen the way a player does, through the button in Simple Voice Chat's menu
+        context.getInput().pressKey(KeyEvents.KEY_VOICE_CHAT);
+        context.waitForScreen(VoiceChatScreen.class);
+        context.takeScreenshot("menu-button");
+        context.clickScreenButton("LabyVoice: widget and range");
+        context.waitForScreen(TalkersScreen.class);
+        double[] size = context.computeOnClient(mc -> new double[]{mc.getWindow().getGuiScale(), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()});
+        double scale = size[0], width = size[1], height = size[2];
+        drag(context, 5 * scale, (0.3 * (height - 12) + 5) * scale, (width - 5) * scale, (height - 5) * scale);
+        drag(context, width / 2 * scale, (height / 2 - 2) * scale, (width / 2 + 150) * scale, (height / 2 - 2) * scale);
+        context.takeScreenshot("placing");
+        context.setScreen(() -> null);
+        context.runOnClient(mc -> {
+            if (Talkers.x < 0.9 || Talkers.y < 0.9) throw new AssertionError("box was not moved: " + Talkers.x + ", " + Talkers.y);
+            if (Talkers.range != 32) throw new AssertionError("range was not changed: " + Talkers.range);
+            try {
+                Properties file = new Properties();
+                file.load(new StringReader(Files.readString(FabricLoader.getInstance().getConfigDir().resolve("labyvoice.properties"))));
+                if (!"32".equals(file.getProperty("range")) || Double.parseDouble(file.getProperty("x")) != Talkers.x) throw new AssertionError("not saved: " + file);
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+        });
+        talk(context, friend);
+        context.takeScreenshot("moved");
+    }
+
+    private static void talk(ClientGameTestContext context, UUID player) {
+        for (int i = 0; i < 20; i++) {
+            context.runOnClient(mc -> play(player));
+            context.waitTick();
+        }
+    }
+
+    private static void drag(ClientGameTestContext context, double fromX, double fromY, double toX, double toY) {
+        context.getInput().setCursorPos(fromX, fromY);
+        context.waitTick();
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        context.getInput().setCursorPos(toX, toY);
+        context.waitTicks(2);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+    }
+
+    /** Singleplayer always has a Simple Voice Chat server, so start over the way a server without it looks. */
+    private static void dropConnection() {
+        try {
+            ClientManager.getClient().close();
+            Field client = ClientManager.class.getDeclaredField("client");
+            client.setAccessible(true);
+            client.set(ClientManager.instance(), new ClientVoicechat());
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Crash recovery mods fire the start event again; a second voice connection would double the sound. */
+    private static void startTwice(Minecraft mc) {
+        try {
+            Field voice = LabyVoice.class.getDeclaredField("voice");
+            voice.setAccessible(true);
+            Object first = voice.get(null);
+            Method start = LabyVoice.class.getDeclaredMethod("start", Minecraft.class, Path.class);
+            start.setAccessible(true);
+            start.invoke(new LabyVoice(), mc, Path.of("labyvoice"));
+            if (first == null || voice.get(null) != first) throw new AssertionError("LabyVoice started twice");
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void play(UUID player) {
+        try {
+            Method play = Class.forName("labyvoice.LabyVoice").getDeclaredMethod("play", UUID.class, short[].class);
+            play.setAccessible(true);
+            play.invoke(null, player, new short[960]);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+}
