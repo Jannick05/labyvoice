@@ -14,20 +14,26 @@ import de.maxhenkel.voicechat.voice.client.ClientVoicechat;
 import de.maxhenkel.voicechat.voice.client.KeyEvents;
 import de.maxhenkel.voicechat.voice.common.PlayerState;
 import labyvoice.PlayerStates;
+import labyvoice.TabIcon;
 import labyvoice.Talkers;
 import labyvoice.TalkersScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
 
 public class ScreensTest implements FabricClientGameTest {
@@ -114,6 +120,53 @@ public class ScreensTest implements FabricClientGameTest {
         });
         talk(context, near, far);
         context.takeScreenshot("moved");
+        tabList(context, near, far);
+    }
+
+    /** The player list shows who talks, who only has voice chat on, and nothing for the rest. */
+    private static void tabList(ClientGameTestContext context, UUID talking, UUID quiet) {
+        UUID without = UUID.randomUUID();
+        context.runOnClient(mc -> {
+            list(mc, talking, "Bo");
+            list(mc, quiet, "LabyFriend");
+            list(mc, without, "NoVoice");
+            voiceOn(talking, quiet);
+        });
+        context.getInput().resizeWindow(1920, 1080);
+        context.getInput().holdKey(options -> options.keyPlayerList);
+        context.waitTicks(10);
+        talk(context, talking);
+        context.takeScreenshot("tab");
+        context.runOnClient(mc -> {
+            voiceOn(talking, quiet); // the world's own Simple Voice Chat server may have sent its list since
+            Component name = Component.literal("x");
+            String on = TabIcon.add(quiet, name, 0).getString(), loud = TabIcon.add(talking, name, 0).getString();
+            if (!on.startsWith("x") || !on.endsWith("\ue000") || !loud.endsWith("\ue001")) throw new AssertionError("wrong icons: " + on + ", " + loud);
+            if (TabIcon.add(without, name, 0) != name) throw new AssertionError("icon for a player without voice chat");
+            if (mc.font.width(TabIcon.add(quiet, name, 90)) != mc.font.width(TabIcon.add(talking, Component.literal("LongerName"), 90))) throw new AssertionError("icons are not below each other");
+        });
+        context.getInput().releaseKey(options -> options.keyPlayerList);
+    }
+
+    private static void voiceOn(UUID... players) {
+        for (UUID player : players) {
+            ((PlayerStates) ClientManager.getPlayerStateManager()).labyvoice$states().put(player, new PlayerState(player, "Friend", false, false));
+        }
+    }
+
+    /** Adds a player to the list the way the server's packet does. */
+    @SuppressWarnings("unchecked")
+    private static void list(Minecraft mc, UUID id, String name) {
+        try {
+            PlayerInfo info = new PlayerInfo(new GameProfile(id, name), false);
+            Field all = ClientPacketListener.class.getDeclaredField("playerInfoMap"), listed = ClientPacketListener.class.getDeclaredField("listedPlayers");
+            all.setAccessible(true);
+            listed.setAccessible(true);
+            ((Map<UUID, PlayerInfo>) all.get(mc.getConnection())).put(id, info);
+            ((Set<PlayerInfo>) listed.get(mc.getConnection())).add(info);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static UUID friend(ClientGameTestContext context, String name, int distance) {
