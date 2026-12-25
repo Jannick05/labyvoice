@@ -32,6 +32,11 @@ public class SelfTest {
         }
         double purity = 2 * (re * re + im * im) / n / energy;
         assert purity > 0.95 : "tone damaged by codec: " + purity;
+        double[][] volumes = {{0, 1}, {24, 1}, {36, .5}, {47, 1 / 24.0}, {48, 0}, {60, 0}}; // blocks away and volume at range 48
+        for (double[] v : volumes) {
+            double heard = Math.max(0, 1 - v[0] / Voice.fadeDistance(v[0], 48)); // how Simple Voice Chat fades
+            assert Math.abs(heard - v[1]) < 0.001 : "volume " + heard + " at " + v[0] + " blocks";
+        }
         System.out.println("OK, tone purity " + purity);
     }
 }

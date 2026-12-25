@@ -12,17 +12,18 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Properties;
 
 /** The movable box with the players who are talking nearby, and the settings of LabyVoice. */
 public final class Talkers {
-    static final int MIN_RANGE = 8, MAX_RANGE = 32; // the limits of LabyMod's own "Proximity Range"
+    static final int MIN_RANGE = 8, MAX_RANGE = 100;
     static final int HEAD = 14, ROW = 17, MARGIN = 4;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("labyvoice.properties");
 
     /** How far away LabyMod users can be heard, in blocks. */
-    public static volatile int range = 24;
+    public static volatile int range = 48;
     /** 0 is the left or top edge of the screen and 1 the right or bottom edge, so it fits every window size. */
     public static double x = 0, y = 0.3;
 
@@ -38,13 +39,15 @@ public final class Talkers {
         return players.isEmpty() ? null : box(players);
     }
 
+    /** You and the players nearby who are talking right now. */
     public static List<AbstractClientPlayer> talking(Minecraft mc) {
         ClientVoicechat client = ClientManager.getClient();
         if (client == null) return List.of();
         // A real Simple Voice Chat server decides the range itself
         return mc.level.players().stream()
-                .filter(player -> player != mc.player && client.getTalkCache().isTalking(player.getUUID()))
+                .filter(player -> client.getTalkCache().isTalking(player.getUUID()))
                 .filter(player -> !LabyVoice.active || player.distanceTo(mc.player) <= range)
+                .sorted(Comparator.comparing(player -> player != mc.player)) // yourself first
                 .limit(8).toList();
     }
 
@@ -61,7 +64,7 @@ public final class Talkers {
         try (Reader reader = Files.newBufferedReader(FILE)) {
             Properties file = new Properties();
             file.load(reader);
-            range = Math.clamp(Integer.parseInt(file.getProperty("range", "24")), MIN_RANGE, MAX_RANGE);
+            range = Math.clamp(Integer.parseInt(file.getProperty("range", "48")), MIN_RANGE, MAX_RANGE);
             x = Math.clamp(Double.parseDouble(file.getProperty("x", "0")), 0, 1);
             y = Math.clamp(Double.parseDouble(file.getProperty("y", "0.3")), 0, 1);
         } catch (IOException | IllegalArgumentException e) {

@@ -15,6 +15,7 @@ import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -137,6 +138,10 @@ public class LabyVoice implements ClientModInitializer {
         if (!active || client == null || ClientManager.getPlayerStateManager().isDisabled()) return;
         SoundManager sound = client.getSoundManager();
         if (sound == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        Player speaker = mc.level == null || mc.player == null ? null : mc.level.getPlayerByUUID(player);
+        if (speaker == null) return;
+        float distance = Voice.fadeDistance(speaker.distanceTo(mc.player), Talkers.range);
         // Same steps as ClientVoicechat.processSoundPacket, which needs a Simple Voice Chat server
         Map<UUID, AudioChannel> channels = client.getAudioChannels();
         synchronized (channels) {
@@ -148,7 +153,7 @@ public class LabyVoice implements ClientModInitializer {
                 channel.start();
                 channels.put(player, channel);
             }
-            channel.addToQueue(new PlayerSoundPacket(player, player, audio, false, Talkers.range, null));
+            channel.addToQueue(new PlayerSoundPacket(player, player, audio, false, distance, null));
         }
     }
 

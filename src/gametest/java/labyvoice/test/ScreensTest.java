@@ -80,6 +80,7 @@ public class ScreensTest implements FabricClientGameTest {
             context.runOnClient(mc -> {
                 var channel = ClientManager.getClient().getAudioChannels().get(self);
                 if (channel == null || channel.isClosed() || channel.getSpeaker() == null) throw new AssertionError("voice was not played");
+                System.out.println("LabyVoice test passed"); // Fabric's test tool sometimes hangs after this, while closing the world
             });
         }
     }
@@ -87,13 +88,13 @@ public class ScreensTest implements FabricClientGameTest {
     /** Friends talk 5 and 10 blocks away: the box shows them, can be moved, and follows the chosen range. */
     private static void talkers(ClientGameTestContext context) {
         UUID near = friend(context, "Bo", 5), far = friend(context, "LabyFriend", 10);
-        talk(context, near, far);
+        talk(context, near, far, context.computeOnClient(mc -> mc.player.getUUID()));
         context.takeScreenshot("talking");
         context.runOnClient(mc -> {
-            if (Talkers.talking(mc).size() != 2) throw new AssertionError("friends are not shown as talking");
+            if (Talkers.talking(mc).size() != 3 || Talkers.talking(mc).getFirst() != mc.player) throw new AssertionError("expected yourself and two friends");
             Talkers.range = 9;
-            if (Talkers.talking(mc).size() != 1) throw new AssertionError("shown outside the range");
-            Talkers.range = 24;
+            if (Talkers.talking(mc).size() != 2) throw new AssertionError("shown outside the range");
+            Talkers.range = 48;
         });
         // Open the screen the way a player does, through the button in Simple Voice Chat's menu
         context.getInput().pressKey(KeyEvents.KEY_VOICE_CHAT);
@@ -109,11 +110,11 @@ public class ScreensTest implements FabricClientGameTest {
         context.setScreen(() -> null);
         context.runOnClient(mc -> {
             if (Talkers.x < 0.9 || Talkers.y < 0.9) throw new AssertionError("box was not moved: " + Talkers.x + ", " + Talkers.y);
-            if (Talkers.range != 32) throw new AssertionError("range was not changed: " + Talkers.range);
+            if (Talkers.range != 100) throw new AssertionError("range was not changed: " + Talkers.range);
             try {
                 Properties file = new Properties();
                 file.load(new StringReader(Files.readString(FabricLoader.getInstance().getConfigDir().resolve("labyvoice.properties"))));
-                if (!"32".equals(file.getProperty("range")) || Double.parseDouble(file.getProperty("x")) != Talkers.x) throw new AssertionError("not saved: " + file);
+                if (!"100".equals(file.getProperty("range")) || Double.parseDouble(file.getProperty("x")) != Talkers.x) throw new AssertionError("not saved: " + file);
             } catch (IOException e) {
                 throw new AssertionError(e);
             }
@@ -121,6 +122,7 @@ public class ScreensTest implements FabricClientGameTest {
         talk(context, near, far);
         context.takeScreenshot("moved");
         tabList(context, near, far);
+        nameTags(context);
     }
 
     /** The player list shows who talks, who only has voice chat on, and nothing for the rest. */
@@ -146,6 +148,28 @@ public class ScreensTest implements FabricClientGameTest {
             if (mc.font.width(TabIcon.add(quiet, name, 90)) != mc.font.width(TabIcon.add(talking, Component.literal("LongerName"), 90))) throw new AssertionError("icons are not below each other");
         });
         context.getInput().releaseKey(options -> options.keyPlayerList);
+    }
+
+    /** Three players in front of you: talking, quiet with voice chat on, and with it turned off. */
+    private static void nameTags(ClientGameTestContext context) {
+        UUID talking = friend(context, "Talking", 21), quiet = friend(context, "Quiet", 22), off = friend(context, "Off", 23);
+        context.runOnClient(mc -> {
+            var look = mc.player.getLookAngle();
+            int side = -1;
+            for (UUID id : new UUID[]{talking, quiet, off}) {
+                mc.level.getPlayerByUUID(id).setPos(mc.player.getX() + look.x * 4 + look.z * side * 2, mc.player.getY(), mc.player.getZ() + look.z * 4 - look.x * side * 2);
+                side++;
+            }
+        });
+        for (int i = 0; i < 20; i++) {
+            context.runOnClient(mc -> {
+                voiceOn(talking, quiet);
+                ((PlayerStates) ClientManager.getPlayerStateManager()).labyvoice$states().put(off, new PlayerState(off, "Off", true, false));
+                play(talking);
+            });
+            context.waitTick();
+        }
+        context.takeScreenshot("name-tags");
     }
 
     private static void voiceOn(UUID... players) {

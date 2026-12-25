@@ -33,7 +33,7 @@ public final class TabIcon {
         return Component.empty().append(name).append(Component.literal(spaces.toString()).setStyle(FONT)).append(client.getTalkCache().isTalking(player) ? TALKING : ON);
     }
 
-    private static boolean hasVoice(UUID player) {
+    public static boolean hasVoice(UUID player) {
         ClientPlayerStateManager states = ClientManager.getPlayerStateManager();
         if (player.equals(states.getOwnID())) return !states.isDisconnected() && !states.isDisabled();
         PlayerState state = states.getState(player);

@@ -83,6 +83,16 @@ final class Voice extends VoiceClientListenerAdapter {
         return audio;
     }
 
+    /**
+     * Like in LabyMod, a voice keeps its full volume for the first half of the range. Simple Voice Chat fades it from
+     * the first block to the distance it is given, so this returns the distance that gives the wanted volume.
+     */
+    static float fadeDistance(double distance, int range) {
+        double volume = Math.clamp(2 - 2 * distance / range, 0, 1);
+        if (volume == 0) return range;
+        return volume == 1 ? 1_000_000 : (float) (distance / (1 - volume));
+    }
+
     boolean isAuthenticated() {
         return authenticated;
     }
