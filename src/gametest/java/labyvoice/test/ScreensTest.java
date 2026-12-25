@@ -12,6 +12,7 @@ import de.maxhenkel.voicechat.gui.volume.AdjustVolumesScreen;
 import de.maxhenkel.voicechat.voice.client.ClientManager;
 import de.maxhenkel.voicechat.voice.client.ClientVoicechat;
 import de.maxhenkel.voicechat.voice.client.KeyEvents;
+import de.maxhenkel.voicechat.voice.client.speaker.ALSpeakerBase;
 import de.maxhenkel.voicechat.voice.common.PlayerState;
 import labyvoice.PlayerStates;
 import labyvoice.TabIcon;
@@ -28,6 +29,8 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.chat.Component;
 
+import org.lwjgl.openal.AL11;
+
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Field;
@@ -37,6 +40,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public class ScreensTest implements FabricClientGameTest {
     @Override
@@ -148,13 +152,40 @@ public class ScreensTest implements FabricClientGameTest {
         context.takeScreenshot("volume");
         double half = context.computeOnClient(mc -> VoicechatClient.PLAYER_VOLUME_CONFIG.getVolume(friend));
         if (half < 0.3 || half > 0.7) throw new AssertionError("volume was not turned down: " + half);
+        talk(context, friend);
+        context.runOnClient(mc -> {
+            gain(friend, half);
+            VoicechatClient.PLAYER_VOLUME_CONFIG.setVolume(friend, 2);
+        });
+        talk(context, friend);
+        context.runOnClient(mc -> gain(friend, 2)); // louder than normal
         drag(context, (width / 2 - 75) * scale, (height / 2 - 2) * scale, (width / 2 - 150) * scale, (height / 2 - 2) * scale);
         context.setScreen(() -> null);
         talk(context, friend);
         context.runOnClient(mc -> {
             if (VoicechatClient.PLAYER_VOLUME_CONFIG.getVolume(friend) != 0) throw new AssertionError("not muted");
+            gain(friend, 0);
             if (Talkers.talking(mc).size() != 1) throw new AssertionError("a muted player must stay in the box, and quiet ones must leave it");
         });
+    }
+
+    /** The volume the sound card is told to play this player at. */
+    private static void gain(UUID player, double expected) {
+        try {
+            var speaker = ClientManager.getClient().getAudioChannels().get(player).getSpeaker();
+            Field source = ALSpeakerBase.class.getDeclaredField("source");
+            Method run = ALSpeakerBase.class.getDeclaredMethod("runInContext", Runnable.class);
+            source.setAccessible(true);
+            run.setAccessible(true);
+            CompletableFuture<Float> gain = new CompletableFuture<>();
+            int id = source.getInt(speaker);
+            run.invoke(speaker, (Runnable) () -> gain.complete(AL11.alGetSourcef(id, AL11.AL_GAIN) > AL11.alGetSourcef(id, AL11.AL_MAX_GAIN) ? -1 : AL11.alGetSourcef(id, AL11.AL_GAIN)));
+            float heard = gain.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            System.out.println("LabyVoice gain " + heard + ", chosen " + expected);
+            if (Math.abs(heard - expected) > 0.01) throw new AssertionError("played at " + heard + " instead of " + expected);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
     }
 
     /** The player list shows who talks, who only has voice chat on, and nothing for the rest. */

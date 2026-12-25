@@ -4,9 +4,9 @@ Tillæg til [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat), så
 
 | Minecraft | Jar |
 |---|---|
-| 1.21.11 | `labyvoice-mc1.21.11-1.6.0.jar` |
-| 26.1 - 26.2 | `labyvoice-mc26.1-1.6.0.jar` |
-| 26.3 og nyere | `labyvoice-mc26.4.1-1.6.0.jar` |
+| 1.21.11 | `labyvoice-mc1.21.11-1.6.1.jar` |
+| 26.1 - 26.2 | `labyvoice-mc26.1-1.6.1.jar` |
+| 26.3 og nyere | `labyvoice-mc26.4.1-1.6.1.jar` |
 
 1. Læg den rigtige jar i `mods` sammen med Fabric API og Simple Voice Chat 2.6 eller nyere. Fjern ældre LabyVoice-filer.
 2. LabyMod skal være installeret på maskinen, fordi modden henter `voicechat.jar` derfra. Ellers læg filen i `<spilmappe>/labyvoice/voicechat.jar`.

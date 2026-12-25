@@ -1,5 +1,6 @@
 package labyvoice;
 
+import de.maxhenkel.voicechat.VoicechatClient;
 import de.maxhenkel.voicechat.voice.client.AudioChannel;
 import de.maxhenkel.voicechat.voice.client.ClientManager;
 import de.maxhenkel.voicechat.voice.client.ClientVoicechat;
@@ -150,6 +151,8 @@ public class LabyVoice implements ClientModInitializer {
             channels.values().removeIf(AudioChannel::isClosed);
             AudioChannel channel = channels.get(player);
             if (channel == null) {
+                // Simple Voice Chat ignores the volume of players whose name it does not know
+                VoicechatClient.USERNAME_CACHE.updateUsername(player, speaker.getScoreboardName());
                 channel = new AudioChannel(client, null, sound, player);
                 channel.start();
                 channels.put(player, channel);
