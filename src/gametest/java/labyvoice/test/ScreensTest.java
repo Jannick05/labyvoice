@@ -17,10 +17,12 @@ import labyvoice.PlayerStates;
 import labyvoice.TabIcon;
 import labyvoice.Talkers;
 import labyvoice.TalkersScreen;
+import labyvoice.VolumeScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.RemotePlayer;
@@ -96,6 +98,7 @@ public class ScreensTest implements FabricClientGameTest {
             if (Talkers.talking(mc).size() != 2) throw new AssertionError("shown outside the range");
             Talkers.range = 48;
         });
+        volume(context, near);
         // Open the screen the way a player does, through the button in Simple Voice Chat's menu
         context.getInput().pressKey(KeyEvents.KEY_VOICE_CHAT);
         context.waitForScreen(VoiceChatScreen.class);
@@ -123,6 +126,35 @@ public class ScreensTest implements FabricClientGameTest {
         context.takeScreenshot("moved");
         tabList(context, near, far);
         nameTags(context);
+    }
+
+    /** With the chat open, quiet players stay in the box, and a click on one of them opens their volume. */
+    private static void volume(ClientGameTestContext context, UUID friend) {
+        context.getInput().pressKey(options -> options.keyChat);
+        context.waitForScreen(ChatScreen.class);
+        context.waitTicks(20);
+        context.runOnClient(mc -> {
+            if (ClientManager.getClient().getTalkCache().isTalking(friend)) throw new AssertionError("still talking");
+            if (Talkers.talking(mc).size() != 3 || !Talkers.talking(mc).get(1).getUUID().equals(friend)) throw new AssertionError("gone from the box while the chat is open");
+        });
+        context.takeScreenshot("chat");
+        double[] size = context.computeOnClient(mc -> new double[]{mc.getWindow().getGuiScale(), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()});
+        double scale = size[0], width = size[1], height = size[2], top = 4 + 0.3 * (height - 48 - 8);
+        drag(context, 10 * scale, (top + 7) * scale, 10 * scale, (top + 7) * scale); // yourself, does nothing
+        context.waitForScreen(ChatScreen.class);
+        drag(context, 10 * scale, (top + 17 + 7) * scale, 10 * scale, (top + 17 + 7) * scale);
+        context.waitForScreen(VolumeScreen.class);
+        drag(context, (width / 2 - 50) * scale, (height / 2 - 2) * scale, (width / 2 - 75) * scale, (height / 2 - 2) * scale);
+        context.takeScreenshot("volume");
+        double half = context.computeOnClient(mc -> VoicechatClient.PLAYER_VOLUME_CONFIG.getVolume(friend));
+        if (half < 0.3 || half > 0.7) throw new AssertionError("volume was not turned down: " + half);
+        drag(context, (width / 2 - 75) * scale, (height / 2 - 2) * scale, (width / 2 - 150) * scale, (height / 2 - 2) * scale);
+        context.setScreen(() -> null);
+        talk(context, friend);
+        context.runOnClient(mc -> {
+            if (VoicechatClient.PLAYER_VOLUME_CONFIG.getVolume(friend) != 0) throw new AssertionError("not muted");
+            if (Talkers.talking(mc).size() != 1) throw new AssertionError("a muted player must stay in the box, and quiet ones must leave it");
+        });
     }
 
     /** The player list shows who talks, who only has voice chat on, and nothing for the rest. */

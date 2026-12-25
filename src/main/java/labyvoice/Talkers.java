@@ -13,8 +13,11 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.UUID;
 
 /** The movable box with the players who are talking nearby, and the settings of LabyVoice. */
 public final class Talkers {
@@ -26,6 +29,11 @@ public final class Talkers {
     public static volatile int range = 48;
     /** 0 is the left or top edge of the screen and 1 the right or bottom edge, so it fits every window size. */
     public static double x = 0, y = 0.3;
+
+    /** The mouse is free, so players stay in the box for a while after talking. Otherwise they would be gone before you hit them. */
+    static boolean clickable;
+    private static final long STAY = 30_000; // ms
+    private static final Map<UUID, Long> lastTalked = new HashMap<>();
 
     record Box(int x, int y, int width, int height, boolean right, List<AbstractClientPlayer> players) {
     }
@@ -39,13 +47,18 @@ public final class Talkers {
         return players.isEmpty() ? null : box(players);
     }
 
-    /** You and the players nearby who are talking right now. */
+    /** You and the players nearby who are talking right now, or talked recently while the box can be clicked. */
     public static List<AbstractClientPlayer> talking(Minecraft mc) {
         ClientVoicechat client = ClientManager.getClient();
         if (client == null) return List.of();
+        long now = System.currentTimeMillis();
+        lastTalked.values().removeIf(time -> now - time > STAY);
+        for (var player : mc.level.players()) {
+            if (client.getTalkCache().isTalking(player.getUUID())) lastTalked.put(player.getUUID(), now);
+        }
         // A real Simple Voice Chat server decides the range itself
         return mc.level.players().stream()
-                .filter(player -> client.getTalkCache().isTalking(player.getUUID()))
+                .filter(player -> clickable ? lastTalked.containsKey(player.getUUID()) : client.getTalkCache().isTalking(player.getUUID()))
                 .filter(player -> !LabyVoice.active || player.distanceTo(mc.player) <= range)
                 .sorted(Comparator.comparing(player -> player != mc.player)) // yourself first
                 .limit(8).toList();
@@ -57,6 +70,19 @@ public final class Talkers {
         int height = players.size() * ROW - (ROW - HEAD);
         return new Box(MARGIN + (int) Math.round(x * (mc.getWindow().getGuiScaledWidth() - width - 2 * MARGIN)),
                 MARGIN + (int) Math.round(y * (mc.getWindow().getGuiScaledHeight() - height - 2 * MARGIN)), width, height, x > 0.5, players);
+    }
+
+    /** The player at this place in the box, or null. */
+    static AbstractClientPlayer at(double mouseX, double mouseY) {
+        Box box = current();
+        if (box == null || mouseX < box.x() || mouseX >= box.x() + box.width() || mouseY < box.y() || mouseY >= box.y() + box.height()) return null;
+        return box.players().get((int) (mouseY - box.y()) / ROW);
+    }
+
+    /** Green around the head while talking, gray for those who only stay to be clicked. */
+    static int ring(AbstractClientPlayer player) {
+        ClientVoicechat client = ClientManager.getClient();
+        return clickable && client != null && !client.getTalkCache().isTalking(player.getUUID()) ? 0xFF8A8F9C : 0xFF55FF55;
     }
 
     static void load() {

@@ -54,6 +54,7 @@ public class LabyVoice implements ClientModInitializer {
         Talkers.load();
         Compat.registerHud();
         TalkersScreen.addButton();
+        VolumeScreen.addClicks();
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> start(mc, game.resolve("labyvoice")));
     }
 

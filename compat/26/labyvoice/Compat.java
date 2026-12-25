@@ -37,7 +37,7 @@ final class Compat {
             // The heads follow the nearest side of the screen
             int head = box.right() ? box.x() + box.width() - Talkers.HEAD : box.x();
             int text = box.right() ? head - 4 - font.width(name) : head + Talkers.HEAD + 4;
-            graphics.fill(head, y, head + Talkers.HEAD, y + Talkers.HEAD, 0xFF55FF55); // green ring around the head
+            graphics.fill(head, y, head + Talkers.HEAD, y + Talkers.HEAD, Talkers.ring(player));
             PlayerFaceExtractor.extractRenderState(graphics, player.getSkin(), head + 1, y + 1, Talkers.HEAD - 2);
             graphics.text(font, name, text, y + 3, 0xFFFFFFFF);
             y += Talkers.ROW;
