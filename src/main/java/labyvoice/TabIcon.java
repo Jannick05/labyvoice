@@ -19,7 +19,7 @@ public final class TabIcon {
             .withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("labyvoice", "icons")));
     // The colors are in the picture. Both are equally wide, so the list does not move when someone starts talking
     private static final Component ON = Component.literal("\ue000").setStyle(FONT.withColor(0xFFFFFF));
-    private static final Component TALKING = Component.literal("\ue001").setStyle(FONT.withColor(0xFFFFFF));
+    static final Component TALKING = Component.literal("\ue001").setStyle(FONT.withColor(0xFFFFFF));
 
     /** Fills up behind the name, so the icons of all names in the list end up below each other. */
     public static Component add(UUID player, Component name, int widestName) {

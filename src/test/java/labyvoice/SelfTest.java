@@ -37,6 +37,7 @@ public class SelfTest {
             double heard = Math.max(0, 1 - v[0] / Voice.fadeDistance(v[0], 48)); // how Simple Voice Chat fades
             assert Math.abs(heard - v[1]) < 0.001 : "volume " + heard + " at " + v[0] + " blocks";
         }
+        UpdaterTest.run();
         System.out.println("OK, tone purity " + purity);
     }
 }

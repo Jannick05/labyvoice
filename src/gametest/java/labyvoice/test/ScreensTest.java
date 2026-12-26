@@ -1,5 +1,15 @@
 package labyvoice.test;
 
+import de.maxhenkel.voicechat.api.Group;
+import de.maxhenkel.voicechat.gui.CreateGroupScreen;
+import de.maxhenkel.voicechat.gui.EnterPasswordScreen;
+import de.maxhenkel.voicechat.gui.audiodevice.SelectMicrophoneScreen;
+import de.maxhenkel.voicechat.gui.group.GroupScreen;
+import de.maxhenkel.voicechat.gui.group.JoinGroupScreen;
+import de.maxhenkel.voicechat.gui.onboarding.IntroductionOnboardingScreen;
+import de.maxhenkel.voicechat.voice.common.ClientGroup;
+import net.minecraft.client.gui.screens.Screen;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import labyvoice.LabyVoice;
 import java.nio.file.Path;
@@ -73,15 +83,31 @@ public class ScreensTest implements FabricClientGameTest {
             context.waitForScreen(VoiceChatScreen.class);
             context.waitTicks(5);
             context.takeScreenshot("menu");
+            context.runOnClient(mc -> VoicechatClient.CLIENT_CONFIG.microphoneActivationType.set(MicrophoneActivationType.VOICE));
             context.setScreen(() -> new VoiceChatSettingsScreen());
             context.waitTicks(10);
             context.takeScreenshot("settings");
             context.setScreen(() -> new AdjustVolumesScreen());
             context.waitTicks(10);
             context.takeScreenshot("volumes");
+            ClientGroup group = new ClientGroup(new UUID(5, 5), "Friends", true, false, false, Group.Type.NORMAL);
+            Map<String, Supplier<Screen>> screens = Map.of("devices", () -> new SelectMicrophoneScreen(null), "join-group", JoinGroupScreen::new, "create-group", CreateGroupScreen::new,
+                    "password", () -> new EnterPasswordScreen(group), "group", () -> new GroupScreen(group), "onboarding", () -> new IntroductionOnboardingScreen(null));
+            screens.forEach((name, screen) -> {
+                context.setScreen(screen);
+                context.waitTicks(5);
+                context.takeScreenshot(name);
+            });
             context.setScreen(() -> null);
             microphone(context);
             talkers(context);
+            if (FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString().equals("1.21.11")) {
+                try {
+                    Class.forName("labyvoice.test.FriendsTest").getMethod("run", ClientGameTestContext.class).invoke(null, context);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            }
             // Silent audio through the real playback path
             UUID self = context.computeOnClient(mc -> mc.player.getUUID());
             for (int i = 0; i < 20; i++) {
@@ -168,7 +194,7 @@ public class ScreensTest implements FabricClientGameTest {
         context.getInput().pressKey(KeyEvents.KEY_VOICE_CHAT);
         context.waitForScreen(VoiceChatScreen.class);
         context.takeScreenshot("menu-button");
-        context.clickScreenButton("LabyVoice: widget and range");
+        context.clickScreenButton("LabyLink: widget and range");
         context.waitForScreen(TalkersScreen.class);
         double[] size = context.computeOnClient(mc -> new double[]{mc.getWindow().getGuiScale(), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()});
         double scale = size[0], width = size[1], height = size[2];

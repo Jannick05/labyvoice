@@ -3,7 +3,6 @@ package labyvoice;
 import de.maxhenkel.voicechat.gui.VoiceChatScreen;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -16,13 +15,13 @@ public final class TalkersScreen extends Compat.ClearScreen {
     static boolean open;
 
     public TalkersScreen() {
-        super(Component.literal("LabyVoice"));
+        super(Component.literal("LabyLink"));
     }
 
     static void addButton() {
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (!(screen instanceof VoiceChatScreen menu)) return;
-            Compat.widgets(screen).add(Button.builder(Component.literal("LabyVoice: widget and range"),
+            Compat.widgets(screen).add(Button.builder(Component.literal("LabyLink: widget and range"),
                     // The only way to open a screen that is the same from 26.1 to 26.4
                     button -> mc.setScreenAndShow(new TalkersScreen())).bounds(width / 2 - 97, height - menu.getGuiTop() + 4, 195, 20).build());
         });
@@ -32,7 +31,7 @@ public final class TalkersScreen extends Compat.ClearScreen {
     protected void init() {
         open = true;
         addRenderableWidget(new RangeSlider(width / 2 - 100, height / 2 - 12));
-        addRenderableWidget(Button.builder(Component.literal("Done"), button -> onClose()).bounds(width / 2 - 100, height / 2 + 12, 200, 20).build());
+        addRenderableWidget(Compat.done(width / 2 - 100, height / 2 + 12, this::onClose));
         addRenderableWidget(new Example());
     }
 
@@ -47,11 +46,11 @@ public final class TalkersScreen extends Compat.ClearScreen {
         return false;
     }
 
-    private static final class RangeSlider extends AbstractSliderButton {
+    private static final class RangeSlider extends Compat.Slider {
         private static final int STEPS = Talkers.MAX_RANGE - Talkers.MIN_RANGE;
 
         RangeSlider(int x, int y) {
-            super(x, y, 200, 20, Component.empty(), (Talkers.range - Talkers.MIN_RANGE) / (double) STEPS);
+            super(x, y, (Talkers.range - Talkers.MIN_RANGE) / (double) STEPS);
             updateMessage();
         }
 

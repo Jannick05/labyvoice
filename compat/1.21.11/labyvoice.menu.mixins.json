@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "labyvoice.menu",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ButtonMixin", "MessageMixin", "RowMixin", "SettingsTitleMixin", "SliderMixin", "TitleMixin", "VoiceActivationMixin", "WindowMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

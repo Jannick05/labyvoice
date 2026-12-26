@@ -1,12 +1,15 @@
 package labyvoice;
 
+import de.maxhenkel.voicechat.gui.volume.AdjustVolumeSlider;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
@@ -17,6 +20,26 @@ import java.util.List;
 
 /** Everything that is named differently between 1.21.11 and 26.x. */
 final class Compat {
+    static final boolean DRAWS_TITLE = false;
+
+    static AbstractWidget done(int x, int y, Runnable action) {
+        return Button.builder(Component.literal("Done"), button -> action.run()).bounds(x, y, 200, 20).build();
+    }
+
+    static AbstractWidget volume(int x, int y, AdjustVolumeSlider.AdjustVolumeEntry entry) {
+        return new AdjustVolumeSlider(x, y, 200, 20, entry);
+    }
+
+    abstract static class Slider extends AbstractSliderButton {
+        Slider(int x, int y, double value) {
+            super(x, y, 200, 20, Component.empty(), value);
+        }
+    }
+
+    /** The friend list is only made for 1.21.11. */
+    static void addFriends() {
+    }
+
     static void overlay(LocalPlayer player, String text) {
         player.sendOverlayMessage(Component.literal(text));
     }

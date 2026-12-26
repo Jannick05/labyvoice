@@ -14,12 +14,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
-/** The movable box with the players who are talking nearby, and the settings of LabyVoice. */
+/** The movable box with the players who are talking nearby, and the settings of the mod. */
 public final class Talkers {
     static final int MIN_RANGE = 8, MAX_RANGE = 100;
     static final int HEAD = 14, ROW = 17, MARGIN = 4;
@@ -29,6 +32,9 @@ public final class Talkers {
     public static volatile int range = 48;
     /** 0 is the left or top edge of the screen and 1 the right or bottom edge, so it fits every window size. */
     public static double x = 0, y = 0.3;
+    /** For the friend list: whether friends see your server, and those who are always at the top. */
+    static boolean showServer = true, autoUpdate = true;
+    static final Set<UUID> pinned = new LinkedHashSet<>();
 
     /** The mouse is free, so players stay in the box for a while after talking. Otherwise they would be gone before you hit them. */
     static boolean clickable;
@@ -93,6 +99,9 @@ public final class Talkers {
             range = Math.clamp(Integer.parseInt(file.getProperty("range", "48")), MIN_RANGE, MAX_RANGE);
             x = Math.clamp(Double.parseDouble(file.getProperty("x", "0")), 0, 1);
             y = Math.clamp(Double.parseDouble(file.getProperty("y", "0.3")), 0, 1);
+            autoUpdate = Boolean.parseBoolean(file.getProperty("autoUpdate", "true"));
+            showServer = Boolean.parseBoolean(file.getProperty("showServer", "true"));
+            for (String id : file.getProperty("pinned", "").split(",")) if (!id.isBlank()) pinned.add(UUID.fromString(id));
         } catch (IOException | IllegalArgumentException e) {
             LabyVoice.LOG.warn("Could not read {}, using the default for the rest", FILE, e);
         }
@@ -103,8 +112,11 @@ public final class Talkers {
         file.setProperty("range", String.valueOf(range));
         file.setProperty("x", String.valueOf(x));
         file.setProperty("y", String.valueOf(y));
+        file.setProperty("autoUpdate", String.valueOf(autoUpdate));
+        file.setProperty("showServer", String.valueOf(showServer));
+        file.setProperty("pinned", pinned.stream().map(UUID::toString).collect(Collectors.joining(",")));
         try (Writer writer = Files.newBufferedWriter(FILE)) {
-            file.store(writer, "LabyVoice");
+            file.store(writer, "LabyLink");
         } catch (IOException e) {
             LabyVoice.LOG.error("Could not save {}", FILE, e);
         }

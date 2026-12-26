@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+/** The mod is called LabyLink. Its id is still labyvoice, so settings are kept and the old file is never loaded beside the new one. */
 public class LabyVoice implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("labyvoice");
     private static final String VOICE_JAR = "labymod-neo/addons/bundled/voicechat.jar";
@@ -47,6 +48,9 @@ public class LabyVoice implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Path game = FabricLoader.getInstance().getGameDir();
+        Talkers.load();
+        Updater.start(game.resolve("labyvoice")); // first, so a new version can repair the rest
+        Compat.addFriends(); // needs other files from LabyMod, so each works without the other
         Path jar = Stream.of(game.resolve("labyvoice/voicechat.jar"), game.resolve(VOICE_JAR),
                         Path.of(String.valueOf(System.getenv("APPDATA")), ".minecraft", VOICE_JAR))
                 .filter(Files::isRegularFile).findFirst().orElse(null);
@@ -56,7 +60,6 @@ public class LabyVoice implements ClientModInitializer {
         }
         // shortcut: Fabric Loader internal API, replace it if a loader update removes addToClassPath
         FabricLauncherBase.getLauncher().addToClassPath(jar, "net.labymod.voice.", "net.labymod.opus.");
-        Talkers.load();
         Compat.registerHud();
         TalkersScreen.addButton();
         VolumeScreen.addClicks();
@@ -69,19 +72,21 @@ public class LabyVoice implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> start(mc, game.resolve("labyvoice")));
     }
 
+    static void join(Minecraft mc, String hash) throws Exception {
+        mc.services().sessionService().joinServer(mc.getUser().getProfileId(), mc.getUser().getAccessToken(), hash);
+    }
+
     private void start(Minecraft mc, Path dir) {
         if (voice != null) return; // crash recovery mods start the client again in the same game
         try {
-            voice = new Voice(dir, mc.getUser().getName(),
-                    hash -> mc.services().sessionService().joinServer(mc.getUser().getProfileId(), mc.getUser().getAccessToken(), hash),
-                    LabyVoice::play, LabyVoice::status);
+            voice = new Voice(dir, mc.getUser().getName(), hash -> join(mc, hash), LabyVoice::play, LabyVoice::status);
         } catch (Exception | LinkageError e) {
             LOG.error("Could not start voice chat. LabyMod may have changed its voice library", e);
             return;
         }
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> voice.leave());
-        LOG.info("LabyVoice ready");
+        LOG.info("LabyLink ready");
     }
 
     private void tick(Minecraft mc) {
@@ -175,7 +180,7 @@ public class LabyVoice implements ClientModInitializer {
         LOG.info(text);
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
-            if (mc.player != null) Compat.overlay(mc.player, "LabyVoice: " + text);
+            if (mc.player != null) Compat.overlay(mc.player, "LabyLink: " + text);
         });
     }
 }
