@@ -45,7 +45,7 @@ final class UpdaterTest {
                 Updater.fetch(address, "1.21.11", "1.9.0", dir);
                 throw new AssertionError("wrong file accepted");
             } catch (IOException expected) {
-                assert !Files.exists(dir.resolve("update.jar"));
+                assert !Files.exists(dir.resolve("update.jar")) && !Files.exists(dir.resolve("update.jar.part"));
             }
             digest[0] = sha256;
             Updater.Update update = Updater.fetch(address, "1.21.11", "1.9.0", dir);

@@ -34,7 +34,7 @@ final class FriendsSetup {
             if (friends != null) friends.update();
             while (key.consumeClick()) {
                 if (friends != null) mc.setScreenAndShow(new FriendsScreen(friends));
-                else LabyVoice.status("vennelisten kræver, at LabyMod er installeret");
+                else LabyVoice.status("the friend list needs LabyMod to be installed");
             }
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {

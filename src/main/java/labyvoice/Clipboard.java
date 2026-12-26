@@ -81,7 +81,7 @@ final class Clipboard {
     private static byte[] bytes(Pointer memory) {
         if (memory == null) return null;
         long size = Kernel32.API.GlobalSize(memory).longValue();
-        if (size > LIMIT) throw new IllegalArgumentException("for stort");
+        if (size > LIMIT) throw new IllegalArgumentException("too large");
         Pointer data = Kernel32.API.GlobalLock(memory);
         if (data == null) return null;
         try {
@@ -94,7 +94,7 @@ final class Clipboard {
     /** Windows keeps a copied picture as a BMP file without the first 14 bytes, which say where the colors begin. */
     static byte[] bmp(byte[] dib) {
         ByteBuffer in = ByteBuffer.wrap(dib).order(ByteOrder.LITTLE_ENDIAN);
-        if (dib.length < 40) throw new IllegalArgumentException("ikke et billede");
+        if (dib.length < 40) throw new IllegalArgumentException("not a picture");
         int header = in.getInt(0), bits = in.getShort(14), compression = in.getInt(16), colors = in.getInt(32);
         if (colors == 0 && bits <= 8) colors = 1 << bits;
         int masks = header == 40 && compression == 3 ? 12 : 0;

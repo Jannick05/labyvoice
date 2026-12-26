@@ -15,10 +15,8 @@ import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
-/** Everything that is named differently between 1.21.11 and 26.x. */
+/** Small pieces that depend on how Minecraft 1.21.11 draws. */
 final class Compat {
-    static final boolean DRAWS_TITLE = true;
-
     static AbstractWidget done(int x, int y, Runnable action) {
         return Look.Button.primary(x, y, 200, 20, "Done", action);
     }

@@ -305,13 +305,13 @@ final class Look {
             this.label = label;
             this.on = on;
             this.changed = changed;
-            setMessage(Component.literal(label + (on ? ", til" : ", fra")));
+            setMessage(Component.literal(label + (on ? ", on" : ", off")));
         }
 
         @Override
         void run() {
             on = !on;
-            setMessage(Component.literal(label + (on ? ", til" : ", fra")));
+            setMessage(Component.literal(label + (on ? ", on" : ", off")));
             changed.accept(on);
         }
 

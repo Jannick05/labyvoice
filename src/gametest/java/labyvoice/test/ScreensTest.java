@@ -101,13 +101,7 @@ public class ScreensTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             microphone(context);
             talkers(context);
-            if (FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString().equals("1.21.11")) {
-                try {
-                    Class.forName("labyvoice.test.FriendsTest").getMethod("run", ClientGameTestContext.class).invoke(null, context);
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError(e);
-                }
-            }
+            FriendsTest.run(context);
             // Silent audio through the real playback path
             UUID self = context.computeOnClient(mc -> mc.player.getUUID());
             for (int i = 0; i < 20; i++) {
@@ -289,6 +283,7 @@ public class ScreensTest implements FabricClientGameTest {
         context.waitTicks(10);
         talk(context, talking);
         context.takeScreenshot("tab");
+        talk(context, talking); // again, because the picture can take longer than the icon stays green
         context.runOnClient(mc -> {
             voiceOn(talking, quiet); // the world's own Simple Voice Chat server may have sent its list since
             Component name = Component.literal("x");

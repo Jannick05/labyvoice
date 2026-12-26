@@ -73,8 +73,8 @@ import java.util.stream.Stream;
 /** The connection to LabyMod's friend server. Friends and messages are only touched on the game thread. */
 public final class Friends {
     private static final int PAGE = 50; // messages per request, like LabyMod
-    static final String SENDING = "sender...";
-    private static final String PICTURE = "[billede]";
+    static final String SENDING = "sending...";
+    private static final String PICTURE = "[picture]";
     private static final int CHUNK = 65_536; // bytes per packet, like LabyMod
     private static final long MIN_DELAY = 30_000, MAX_DELAY = 600_000, TIMEOUT = 25_000;
 
@@ -123,7 +123,7 @@ public final class Friends {
     private final Map<String, Long> renewed = new HashMap<>();
     /** Changes whenever something on the screen may have. */
     int version;
-    private volatile String status = "Forbinder til LabyMod...";
+    private volatile String status = "Connecting to LabyMod...";
     private volatile boolean authenticated, locked;
     private volatile long alive, since, next, delay = MIN_DELAY;
 
@@ -138,7 +138,7 @@ public final class Friends {
         client.registerDisconnectListener(() -> {
             long now = System.currentTimeMillis();
             if (authenticated && now - since > 60_000) delay = MIN_DELAY;
-            if (authenticated) status = "Mistede forbindelsen, prøver igen snart";
+            if (authenticated) status = "Lost the connection, trying again soon";
             authenticated = false;
             uploads.values().forEach(upload -> upload.completeExceptionally(new IOException("disconnected")));
             next = now + delay + ThreadLocalRandom.current().nextLong(10_000);
@@ -202,10 +202,10 @@ public final class Friends {
         on(PacketServerChatRequestFailed.class, packet -> {
             LabyVoice.LOG.warn("LabyMod refused a chat request: {} {}", packet.getOperation(), packet.getReason());
             if (packet.getOperation() != PacketServerChatRequestFailed.Operation.HISTORY) {
-                pending(packet.getRequestId(), "ikke sendt: " + switch (packet.getReason()) {
-                    case RATE_LIMITED -> "for mange på kort tid";
-                    case NOT_FRIENDS -> "I er ikke venner";
-                    case MESSAGE_TOO_LONG -> "for lang";
+                pending(packet.getRequestId(), "not sent: " + switch (packet.getReason()) {
+                    case RATE_LIMITED -> "too many at once";
+                    case NOT_FRIENDS -> "you are not friends";
+                    case MESSAGE_TOO_LONG -> "too long";
                     default -> packet.getReason();
                 });
             } else if (conversation(packet.getConversationId()) instanceof Friend friend) {
@@ -230,7 +230,7 @@ public final class Friends {
             if (client.getConnection() == connection) client.sendPacket(new PacketClientAuthenticateMojang(user.getName(), user.getProfileId(), hash));
         } catch (Exception e) {
             LabyVoice.LOG.error("Minecraft login for LabyMod friends failed", e);
-            status = "Minecraft-login fejlede. Genstart spillet";
+            status = "Minecraft login failed. Restart the game";
             connection.close();
         }
     }
@@ -252,7 +252,7 @@ public final class Friends {
             return;
         }
         locked = packet.getType() == PacketServerAuthenticateResult.Type.ACCOUNT_LOCKED; // respect it: no reconnect until the game restarts
-        status = locked ? "LabyMod har låst denne konto" : "LabyMod afviste login (" + packet.getType() + ")";
+        status = locked ? "LabyMod has locked this account" : "LabyMod refused the login (" + packet.getType() + ")";
         close();
     }
 
@@ -283,7 +283,7 @@ public final class Friends {
             try {
                 client.connect(host, port);
             } catch (Exception e) { // already logged
-                status = "Kunne ikke nå LabyMod, prøver igen snart";
+                status = "Could not reach LabyMod, trying again soon";
                 Minecraft.getInstance().execute(this::disconnected);
             }
         });
@@ -336,7 +336,7 @@ public final class Friends {
 
     private void disconnected() {
         for (Friend friend : people.values()) {
-            friend.pending.replaceAll(message -> message.status().equals(SENDING) ? new Pending(message.request(), message.text(), "måske ikke sendt") : message);
+            friend.pending.replaceAll(message -> message.status().equals(SENDING) ? new Pending(message.request(), message.text(), "maybe not sent") : message);
         }
         version++;
     }
@@ -486,7 +486,7 @@ public final class Friends {
                 String id = upload(connection, upload, source.call());
                 Minecraft.getInstance().execute(() -> {
                     if (authenticated && client.getConnection() == connection) send(friend, request, new ChatMessagePart[0], new String[]{id});
-                    else pending(request, "ikke sendt");
+                    else pending(request, "not sent");
                 });
                 return;
             } catch (IllegalArgumentException e) { // the file itself is wrong
@@ -494,7 +494,7 @@ public final class Friends {
             } catch (Exception e) {
                 LabyVoice.LOG.warn("Could not send a picture: {}", e.toString());
             }
-            String status = "ikke sendt" + problem;
+            String status = "not sent" + problem;
             Minecraft.getInstance().execute(() -> {
                 pending(request, status);
                 version++;
@@ -553,16 +553,16 @@ public final class Friends {
     static String text(ChatMessageEntry message, boolean pictures) {
         Stream<String> parts = message.getParts() == null ? Stream.empty() : Stream.of(message.getParts()).map(part -> switch (part.getType()) {
             case TEXT -> part.getText() == null ? "" : ChatFormatting.stripFormatting(part.getText());
-            case LAN_WORLD_INVITE -> "[invitation til verden]";
-            case SYSTEM -> "[systembesked]";
+            case LAN_WORLD_INVITE -> "[world invite]";
+            case SYSTEM -> "[system message]";
             case ATTACHMENT -> ""; // named below
         });
         Stream<String> files = message.getAttachments() == null ? Stream.empty() : Stream.of(message.getAttachments()).map(file -> switch (file.getType()) {
             case IMAGE -> pictures ? PICTURE : "";
             case VIDEO -> "[video]";
-            case AUDIO -> "[lyd]";
-            case FILE -> "[fil]";
-            case CUSTOM -> file.getCustom() != null && "emote".equals(file.getCustom().getType()) ? "[emote]" : "[kan kun ses i LabyMod]";
+            case AUDIO -> "[audio]";
+            case FILE -> "[file]";
+            case CUSTOM -> file.getCustom() != null && "emote".equals(file.getCustom().getType()) ? "[emote]" : "[only visible in LabyMod]";
         });
         return Stream.concat(parts, files).filter(part -> !part.isEmpty()).collect(Collectors.joining(" "));
     }

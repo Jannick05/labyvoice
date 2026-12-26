@@ -22,7 +22,6 @@ public final class TalkersScreen extends Compat.ClearScreen {
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (!(screen instanceof VoiceChatScreen menu)) return;
             Compat.widgets(screen).add(Button.builder(Component.literal("LabyLink: widget and range"),
-                    // The only way to open a screen that is the same from 26.1 to 26.4
                     button -> mc.setScreenAndShow(new TalkersScreen())).bounds(width / 2 - 97, height - menu.getGuiTop() + 4, 195, 20).build());
         });
     }

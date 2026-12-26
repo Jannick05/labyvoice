@@ -89,7 +89,7 @@ public final class FriendsTest {
         context.waitTicks(20); // the message in the corner slides away
         context.takeScreenshot("friends");
         double gui = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
-        double[] head = context.computeOnClient(mc -> new double[]{widget(mc.screen, "Bo, Online i client, example.net, 1 ulæste").getX() + 12, widget(mc.screen, "Eva, Væk i appen").getY() + 10});
+        double[] head = context.computeOnClient(mc -> new double[]{widget(mc.screen, "Bo, Online in the client, example.net, 1 unread").getX() + 12, widget(mc.screen, "Eva, Away in the app").getY() + 10});
         context.getInput().setCursorPos(head[0] * gui, head[1] * gui);
         context.waitTicks(3);
         context.takeScreenshot("friend-status");
@@ -126,13 +126,13 @@ public final class FriendsTest {
             context.waitFor(mc -> server.log.contains("sent 7 null " + text));
         }
         // The history has your message 99, and "Hello Bo" came after it
-        if (!notes(context).equals(List.of("Sendt"))) throw new AssertionError(notes(context));
+        if (!notes(context).equals(List.of("Sent"))) throw new AssertionError(notes(context));
         server.read(99);
-        context.waitFor(mc -> notes(mc).equals(List.of("Læst", "Sendt")));
+        context.waitFor(mc -> notes(mc).equals(List.of("Read", "Sent")));
         context.waitTicks(5);
         context.takeScreenshot("friend-read");
         server.read(bo.messages.lastKey());
-        context.waitFor(mc -> notes(mc).equals(List.of("Læst")));
+        context.waitFor(mc -> notes(mc).equals(List.of("Read")));
 
         // Opens on the same chat again, and the name at the top leads back to the figures
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
@@ -141,7 +141,7 @@ public final class FriendsTest {
         context.waitForScreen(FriendsScreen.class);
         context.waitTicks(3);
         if (field(FriendsScreen.class, context.computeOnClient(mc -> mc.screen), "chat", null) != bo) throw new AssertionError("not on the same chat");
-        click(context, "Vis forsiden");
+        click(context, "Show the front page");
         context.waitTicks(3);
         if (context.computeOnClient(mc -> mc.screen.children().stream().noneMatch(child -> child.getClass().getSimpleName().equals("Portrait")))) throw new AssertionError("no front page");
         click(context, "Bo");
@@ -155,7 +155,7 @@ public final class FriendsTest {
         context.waitFor(mc -> !bo.typing());
         sky(context);
         List<String> waiting = bo.pending.stream().map(message -> message.text() + " " + message.status()).toList();
-        if (bo.messages.size() != 52 || !waiting.equals(List.of("refuse ikke sendt: for mange på kort tid", "slow sender..."))) throw new AssertionError(bo.messages.size() + " " + waiting);
+        if (bo.messages.size() != 52 || !waiting.equals(List.of("refuse not sent: too many at once", "slow sending..."))) throw new AssertionError(bo.messages.size() + " " + waiting);
 
         // Scrolling to the top loads the rest, once
         double scale = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
@@ -185,7 +185,7 @@ public final class FriendsTest {
         context.waitFor(mc -> !friends.isAuthenticated());
         context.waitTicks(3);
         context.takeScreenshot("friends-lost");
-        if (bo.pending.stream().noneMatch(message -> message.status().equals("måske ikke sendt"))) throw new AssertionError(bo.pending.toString());
+        if (bo.pending.stream().noneMatch(message -> message.status().equals("maybe not sent"))) throw new AssertionError(bo.pending.toString());
         field(Friends.class, friends, "next", 0L);
         context.waitFor(mc -> friends.isAuthenticated());
         click(context, "Bo");
@@ -199,7 +199,7 @@ public final class FriendsTest {
             context.waitTicks(20);
         }
         long logins = server.log.stream().filter("login true"::equals).count();
-        if (friends.isAuthenticated() || logins != 3 || !friends.status().contains("låst")) throw new AssertionError(logins + " logins, " + friends.status());
+        if (friends.isAuthenticated() || logins != 3 || !friends.status().contains("locked")) throw new AssertionError(logins + " logins, " + friends.status());
         context.setScreen(() -> null);
         System.out.println("LabyVoice friends passed");
     }
@@ -295,12 +295,12 @@ public final class FriendsTest {
         Files.write(party, noise);
         Files.writeString(notes, "secret");
         context.runOnClient(mc -> mc.screen.onFilesDrop(List.of(photo, party, notes)));
-        context.waitFor(mc -> server.log.contains("sent picture image.gif 0") && bo.pending.getLast().status().startsWith("ikke"), 600); // making the photo smaller takes long on a busy computer
+        context.waitFor(mc -> server.log.contains("sent picture image.gif 0") && bo.pending.getLast().status().startsWith("not sent"), 600); // making the photo smaller takes long on a busy computer
         context.waitFor(mc -> loaded() == 4);
         context.waitTicks(15);
         context.takeScreenshot("friend-sent");
         if (!server.log.contains("upload image.png 1350x1080") || !server.log.contains("upload image.gif 400x300") || !Arrays.equals(noise, server.files.get("image.gif"))) throw new AssertionError(server.log);
-        if (!bo.pending.getLast().status().equals("ikke sendt: ikke et billede") || bo.pending.stream().filter(waiting -> waiting.text().equals("[billede]")).count() != 1) throw new AssertionError(bo.pending);
+        if (!bo.pending.getLast().status().equals("not sent: not a picture") || bo.pending.stream().filter(waiting -> waiting.text().equals("[picture]")).count() != 1) throw new AssertionError(bo.pending);
 
         // A broken one asks for a new address once, and then stays broken
         server.write(FakeLaby.BO, server.picture("broken.png", 0));
@@ -347,10 +347,10 @@ public final class FriendsTest {
             }
         });
         context.waitFor(mc -> server.log.contains("server play.example.net:25570"));
-        click(context, "Del server");
+        click(context, "Share server");
         context.waitFor(mc -> server.log.contains("options false ONLINE") && server.log.contains("server :0"));
         if (!Files.readString(file).contains("showServer=false") || server.log.stream().filter("server play.example.net:25570"::equals).count() != 1) throw new AssertionError(server.log);
-        click(context, "Del server");
+        click(context, "Share server");
         context.waitFor(mc -> server.log.getLast().equals("options true ONLINE"));
         paste(context, server);
         search(context, friends, eva);
@@ -358,7 +358,7 @@ public final class FriendsTest {
 
     /** Only the friends found are listed, also while the list changes. Escape clears the text, and Enter opens the first. */
     private static void search(ClientGameTestContext context, Friends friends, Friends.Friend eva) {
-        double[] place = context.computeOnClient(mc -> new double[]{widget(mc.screen, "Søg").getX() + 10, widget(mc.screen, "Søg").getY() + 4, mc.getWindow().getGuiScale()});
+        double[] place = context.computeOnClient(mc -> new double[]{widget(mc.screen, "Search").getX() + 10, widget(mc.screen, "Search").getY() + 4, mc.getWindow().getGuiScale()});
         context.getInput().setCursorPos(place[0] * place[2], place[1] * place[2]);
         context.waitTick();
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);

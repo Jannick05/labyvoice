@@ -83,7 +83,7 @@ public final class FriendsScreen extends Screen {
     private final Map<UUID, Look.Figure> figures = new HashMap<>();
 
     FriendsScreen(Friends friends) {
-        super(Component.literal("LabyMod-venner"));
+        super(Component.literal("LabyMod friends"));
         this.friends = friends;
         chat = friends.open;
     }
@@ -95,7 +95,7 @@ public final class FriendsScreen extends Screen {
         if (!list.contains(chat)) chat = null;
         friends.view(chat);
         if (search == null) {
-            search = new EditBox(font, 0, 0, 0, 10, Component.literal("Søg efter venner"));
+            search = new EditBox(font, 0, 0, 0, 10, Component.literal("Search for friends"));
             search.setBordered(false);
             search.setMaxLength(32);
             search.setResponder(text -> {
@@ -113,14 +113,14 @@ public final class FriendsScreen extends Screen {
         top = (height - h) / 2;
         w = full - side;
 
-        var home = new Look.Clickable(left - side + 5, top + 5, side - 11, 23, "Vis forsiden", () -> open(null)) {
+        var home = new Look.Clickable(left - side + 5, top + 5, side - 11, 23, "Show the front page", () -> open(null)) {
             @Override
             protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
                 if (isHoveredOrFocused()) Look.round(g, getX(), getY(), width, height, 4, 0x30FFFFFF); // the name below is part of the background
             }
         };
         home.active = chat != null;
-        if (chat != null) home.setTooltip(Tooltip.create(Component.literal("Tilbage til forsiden")));
+        if (chat != null) home.setTooltip(Tooltip.create(Component.literal("Back to the front page")));
         addRenderableWidget(home);
         search.setPosition(left - side + 22, top + 39);
         search.setWidth(side - 33);
@@ -132,8 +132,8 @@ public final class FriendsScreen extends Screen {
             addRenderableWidget(new Row(friend, left - side + 5, y));
             y += ROW;
         }
-        var share = new Look.Switch(left - side + 5, top + h - 39, side - 11, "Del server", Talkers.showServer, friends::showServer);
-        share.setTooltip(Tooltip.create(Component.literal("Dine venner kan se adressen på den server, du spiller på.")));
+        var share = new Look.Switch(left - side + 5, top + h - 39, side - 11, "Share server", Talkers.showServer, friends::showServer);
+        share.setTooltip(Tooltip.create(Component.literal("Your friends can see the address of the server you play on.")));
         addRenderableWidget(share);
         layout();
         if (chat == null) {
@@ -142,7 +142,7 @@ public final class FriendsScreen extends Screen {
         } else {
             int send = font.width("Send") + 18;
             if (input == null) {
-                input = new EditBox(font, 0, 0, 0, 10, Component.literal("Besked"));
+                input = new EditBox(font, 0, 0, 0, 10, Component.literal("Message"));
                 input.setBordered(false);
                 input.setMaxLength(500);
                 input.setResponder(text -> friends.typing(text.isBlank() ? null : chat));
@@ -156,7 +156,7 @@ public final class FriendsScreen extends Screen {
             addRenderableWidget(button);
             var picture = Look.Button.primary(left + 12, top + h - 27, 19, 19, "+", this::choose);
             picture.active = friends.isAuthenticated();
-            picture.setTooltip(Tooltip.create(Component.literal("Send et billede eller en GIF. Du kan også trække filen herind eller trykke Ctrl+V.")));
+            picture.setTooltip(Tooltip.create(Component.literal("Send a picture or a GIF. You can also drag the file here or press Ctrl+V.")));
             addRenderableWidget(picture);
         }
         addRenderableWidget(Look.Button.close(left + w - 29, top + (hero - Look.GROUND) / 2 - 9, this::onClose));
@@ -209,8 +209,8 @@ public final class FriendsScreen extends Screen {
             sender = message.getSender();
             time = message.getCreatedAt();
             boolean mine = !sender.equals(chat.id);
-            bubble(message.getId(), mine, same ? "" : (mine ? "Dig" : chat.entry.getName()) + " · " + time(time), Friends.text(message, false), Friends.pictures(message), message.getReactions(),
-                    message.getId() == read ? "Læst" : message.getId() == sent ? "Sendt" : "");
+            bubble(message.getId(), mine, same ? "" : (mine ? "You" : chat.entry.getName()) + " · " + time(time), Friends.text(message, false), Friends.pictures(message), message.getReactions(),
+                    message.getId() == read ? "Read" : message.getId() == sent ? "Sent" : "");
         }
         for (Friends.Pending message : chat.pending) bubble(0, true, "", message.text(), List.of(), new ChatMessageReactionEntry[0], message.status());
         if (chat.typing()) bubble(0, false, "", "......", List.of(), new ChatMessageReactionEntry[0], ""); // drawn as dots that jump
@@ -258,30 +258,30 @@ public final class FriendsScreen extends Screen {
 
         int x = left - side + 5, iw = side - 11;
         g.drawString(font, TabIcon.TALKING, x + 5, top + 12, Look.TEXT, false);
-        Look.strong(g, side < 128 ? "VENNER" : "LABYLINK", x + 25, top + 12);
+        Look.strong(g, side < 128 ? "FRIENDS" : "LABYLINK", x + 25, top + 12);
         g.fill(x, top + 30, x + iw, top + 31, Look.BORDER);
         Look.card(g, x, top + 35, iw, 16, 4, search.isFocused() ? Look.SKY : Look.BORDER, Look.FIELD);
         Look.round(g, x + 5, top + 39, 6, 6, 1, Look.MUTED);
         g.fill(x + 6, top + 40, x + 10, top + 44, Look.FIELD);
         g.fill(x + 10, top + 44, x + 12, top + 46, Look.MUTED);
         if (search.getValue().isEmpty()) {
-            if (!search.isFocused()) g.drawString(font, "Søg...", x + 17, top + 39, Look.DIM);
+            if (!search.isFocused()) g.drawString(font, "Search...", x + 17, top + 39, Look.DIM);
         } else if (found().isEmpty()) {
-            g.drawCenteredString(font, "Ingen fundet", x + iw / 2, top + 62, Look.MUTED);
+            g.drawCenteredString(font, "None found", x + iw / 2, top + 62, Look.MUTED);
         }
-        String online = friends.isAuthenticated() ? friends.list().stream().filter(Friends.Friend::online).count() + " online" : "Ikke forbundet";
+        String online = friends.isAuthenticated() ? friends.list().stream().filter(Friends.Friend::online).count() + " online" : "Not connected";
         int onlineX = x + (iw - font.width(online) - 9) / 2;
         Look.round(g, onlineX, top + h - 17, 5, 5, 2, friends.isAuthenticated() ? Look.GREEN : Look.RED);
         g.drawString(font, online, onlineX + 9, top + h - 19, Look.MUTED);
 
-        String small = !friends.isAuthenticated() ? friends.status() : chat == null ? "LabyMod" : chat.typing() ? "skriver..." : where(chat);
+        String small = !friends.isAuthenticated() ? friends.status() : chat == null ? "LabyMod" : chat.typing() ? "typing..." : where(chat);
         int titleX = left + 12, middle = top + (hero - Look.GROUND) / 2;
         if (chat != null) {
             Look.card(g, titleX, middle - 11, 22, 22, 4, Look.OUTLINE, Look.FIELD);
             Look.face(g, chat.id, titleX + 3, middle - 8, 16);
             titleX += 30;
         }
-        titleEnd = Look.title(g, small, chat == null ? "DINE VENNER" : chat.entry.getName(), titleX, middle, left + w - 37 - (chat == null ? 0 : 40) - titleX);
+        titleEnd = Look.title(g, small, chat == null ? "YOUR FRIENDS" : chat.entry.getName(), titleX, middle, left + w - 37 - (chat == null ? 0 : 40) - titleX);
         if (chat != null) {
             boolean covered = covered();
             figure(chat).draw(g, Look.skin(chat.id), left + w - 74, top + 2, 40, hero - 6, covered ? left : mouseX, covered ? top + h : mouseY, chat.typing());
@@ -289,8 +289,8 @@ public final class FriendsScreen extends Screen {
 
         hits.clear();
         if (chat == null || bubbles.isEmpty()) {
-            String help = !friends.isAuthenticated() ? friends.status() : chat != null ? chat.conversation == 0 ? "Skriv den første besked til " + chat.entry.getName() : ""
-                    : friends.list().isEmpty() ? "Du har ingen venner endnu. Tilføj dem i LabyMod." : "Vælg en ven for at læse og skrive.";
+            String help = !friends.isAuthenticated() ? friends.status() : chat != null ? chat.conversation == 0 ? "Write the first message to " + chat.entry.getName() : ""
+                    : friends.list().isEmpty() ? "You have no friends yet. Add them in LabyMod." : "Choose a friend to read and write.";
             boolean portraits = chat == null && children().stream().anyMatch(Portrait.class::isInstance);
             int y = portraits ? listTop() + (listHeight() - Math.min(136, listHeight() - 26)) / 2 - 8 : listTop() + listHeight() / 2 - 5;
             for (String line : Look.wrap(help, w - 40)) {
@@ -303,7 +303,7 @@ public final class FriendsScreen extends Screen {
         if (chat != null) {
             int send = font.width("Send") + 18;
             Look.card(g, left + 35, top + h - 27, w - 51 - send, 19, 4, input.isFocused() ? Look.SKY : Look.BORDER, Look.FIELD);
-            if (input.getValue().isEmpty()) g.drawString(font, Look.clip("Skriv til " + chat.entry.getName(), w - 79 - send), left + 50, top + h - 21, Look.DIM);
+            if (input.getValue().isEmpty()) g.drawString(font, Look.clip("Message " + chat.entry.getName(), w - 79 - send), left + 50, top + h - 21, Look.DIM);
         }
     }
 
@@ -334,7 +334,7 @@ public final class FriendsScreen extends Screen {
                 pictureY += shown.height() + 3;
             }
             chips(g, bubble, x, y + bubble.height() + 1);
-            if (!bubble.note().isEmpty()) g.drawString(font, bubble.note(), left + w - 16 - font.width(bubble.note()), y + bubble.height() + (bubble.reactions().length == 0 ? 1 : CHIP + 2), failed ? Look.RED : bubble.note().equals("Læst") ? Look.SKY : Look.MUTED);
+            if (!bubble.note().isEmpty()) g.drawString(font, bubble.note(), left + w - 16 - font.width(bubble.note()), y + bubble.height() + (bubble.reactions().length == 0 ? 1 : CHIP + 2), failed ? Look.RED : bubble.note().equals("Read") ? Look.SKY : Look.MUTED);
             if (bubble.id() == 0) continue;
             Hit choices = new Hit(bubble.mine() ? x + bubble.width() - PICKER_WIDTH : x, Math.max(listTop, y - 11), PICKER_WIDTH, PICKER_HEIGHT, null);
             onChoices |= bubble.id() == hovered && choices.at(mouseX, mouseY); // they cover a little of the message above
@@ -366,7 +366,7 @@ public final class FriendsScreen extends Screen {
             return;
         }
         g.fill(x, y, x + width, y + height, Look.FIELD);
-        g.drawCenteredString(font, Look.clip(failed ? "Kan ikke vises" : "Henter...", width), x + width / 2, y + height / 2 - 4, Look.MUTED);
+        g.drawCenteredString(font, Look.clip(failed ? "Cannot be shown" : "Loading...", width), x + width / 2, y + height / 2 - 4, Look.MUTED);
     }
 
     /** The reactions below a message. A click adds yours to it, or takes it away. */
@@ -440,8 +440,8 @@ public final class FriendsScreen extends Screen {
             return;
         }
         picture(g, Pictures.get(draft), 16, 36, width - 32, height - 72);
-        g.drawCenteredString(font, "Send til " + draftTo.entry.getName() + "?", width / 2, 16, Look.TEXT);
-        g.drawCenteredString(font, "Enter: send     Esc: fortryd", width / 2, height - 24, Look.MUTED);
+        g.drawCenteredString(font, "Send to " + draftTo.entry.getName() + "?", width / 2, 16, Look.TEXT);
+        g.drawCenteredString(font, "Enter: send     Esc: cancel", width / 2, height - 24, Look.MUTED);
     }
 
     /** Whether a picture fills the screen. */
@@ -488,7 +488,7 @@ public final class FriendsScreen extends Screen {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 PointerBuffer types = stack.mallocPointer(5);
                 for (String type : new String[]{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp"}) types.put(stack.UTF8(type));
-                String file = TinyFileDialogs.tinyfd_openFileDialog("Send et billede eller en GIF", folder, types.flip(), "Billeder", false);
+                String file = TinyFileDialogs.tinyfd_openFileDialog("Send a picture or a GIF", folder, types.flip(), "Pictures", false);
                 if (file != null) Minecraft.getInstance().execute(() -> picture(friend, Path.of(file)));
             } finally {
                 choosing = false;
@@ -519,13 +519,13 @@ public final class FriendsScreen extends Screen {
 
     private static String where(Friends.Friend friend) {
         String server = server(friend);
-        return status(friend) + (server.isEmpty() ? "" : " på " + server);
+        return status(friend) + (server.isEmpty() ? "" : " on " + server);
     }
 
     private static String status(Friends.Friend friend) {
         return !friend.online() ? "Offline" : switch (friend.entry.getStatus()) {
-            case BUSY -> "Optaget";
-            case AWAY -> "Væk";
+            case BUSY -> "Busy";
+            case AWAY -> "Away";
             default -> "Online";
         };
     }
@@ -533,10 +533,10 @@ public final class FriendsScreen extends Screen {
     /** What the friend is online with. Mods like this one count as the client. */
     private static String device(Friends.Friend friend) {
         return status(friend) + (!friend.online() || friend.entry.getDeviceType() == null ? "" : switch (friend.entry.getDeviceType()) {
-            case CLIENT -> " i client";
-            case LAUNCHER -> " i launcher";
-            case APP -> " i appen";
-            case WEB -> " på web";
+            case CLIENT -> " in the client";
+            case LAUNCHER -> " in the launcher";
+            case APP -> " in the app";
+            case WEB -> " on the web";
             case UNKNOWN -> "";
         });
     }
@@ -551,7 +551,7 @@ public final class FriendsScreen extends Screen {
 
     private static String time(long millis) {
         var time = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault());
-        return time.format(DateTimeFormatter.ofPattern(time.toLocalDate().equals(LocalDate.now()) ? "HH:mm" : "d. MMM HH:mm", Locale.forLanguageTag("da")));
+        return time.format(DateTimeFormatter.ofPattern(time.toLocalDate().equals(LocalDate.now()) ? "HH:mm" : "d MMM HH:mm", Locale.ENGLISH));
     }
 
     // The clicked widget takes the focus after these, so the widgets are not replaced until the next frame
@@ -670,7 +670,7 @@ public final class FriendsScreen extends Screen {
         private final Friends.Friend friend;
 
         Row(Friends.Friend friend, int x, int y) {
-            super(x, y, side - 11, ROW - 2, friend.entry.getName() + ", " + device(friend) + (server(friend).isEmpty() ? "" : ", " + server(friend)) + (friend.unread > 0 ? ", " + friend.unread + " ulæste" : ""), () -> open(friend));
+            super(x, y, side - 11, ROW - 2, friend.entry.getName() + ", " + device(friend) + (server(friend).isEmpty() ? "" : ", " + server(friend)) + (friend.unread > 0 ? ", " + friend.unread + " unread" : ""), () -> open(friend));
             this.friend = friend;
         }
 
@@ -730,10 +730,10 @@ public final class FriendsScreen extends Screen {
             if (pinned || isHovered()) {
                 boolean over = isHovered() && !covered() && onPin(mouseX);
                 pin(g, right - 7, getY() + 7, pinned ? Look.GOLD : over ? Look.TEXT : Look.MUTED);
-                if (over) g.setTooltipForNextFrame(font, Component.literal(pinned ? "Frigør" : "Fastgør øverst"), mouseX, mouseY);
+                if (over) g.setTooltipForNextFrame(font, Component.literal(pinned ? "Unpin" : "Pin to the top"), mouseX, mouseY);
                 right -= 10;
             }
-            String server = friend.typing() ? "skriver..." : server(friend);
+            String server = friend.typing() ? "typing..." : server(friend);
             g.drawString(font, Look.clip(friend.entry.getName(), right - getX() - 26), getX() + 26, getY() + (server.isEmpty() ? 7 : 2), bright || !server.isEmpty() ? Look.TEXT : Look.MUTED);
             if (!server.isEmpty()) g.drawString(font, Look.clip(server, right - getX() - 26), getX() + 26, getY() + 12, here ? 0xFFE4EEFF : friend.typing() ? Look.GREEN : Look.MUTED);
             g.pose().popMatrix();

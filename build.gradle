@@ -1,26 +1,12 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
-    id 'net.fabricmc.fabric-loom-remap' version '1.19.7' apply false
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.7'
 }
-// Fabric API and Simple Voice Chat (Modrinth id) per Minecraft version; build one with -Pmc=<version>
-def deps = [
-    '1.21.11': ['0.141.7+1.21.11', 'uaXPjKjo'],
-    '26.1': ['0.145.1+26.1', '9lI4aQ4y'],
-    '26.2': ['0.161.2+26.2', 'N9zgYMIP'],
-    '26.3': ['0.170.0+26.3', '6mgv79ZZ'],
-    '26.4.1': ['0.170.1+26.4.1', 'yAnufIxa'],
-]
-def old = mc == '1.21.11'
-// Mojang renamed the login class in 26.3, so 26.1-26.2 and 26.3+ need separate jars
-def range = old ? '1.21.11' : mc in ['26.1', '26.2'] ? '>=26.1 <26.3' : '>=26.3'
-apply plugin: old ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
-base.archivesName = "labylink-mc$mc"
-layout.buildDirectory = file("build/$mc")
+base.archivesName = 'labylink-mc1.21.11' // the updater looks for this name
 // LabyMod's own voice library, read from the local install and never copied into our jar
 def voiceJar = findProperty('voiceJar') ?: "${System.getenv('APPDATA')}/.minecraft/labymod-neo/addons/bundled/voicechat.jar"
 
-// LabyMod's friend list files, used the same way, only in 1.21.11
+// LabyMod's friend list files, used the same way
 def friendJars = ['client', 'protocol'].collect { name ->
     fileTree("${System.getenv('APPDATA')}/LabyMod/libraries/net/laby/labyconnect-$name") { include '**/*.jar' }
         .files.max { java.lang.module.ModuleDescriptor.Version.parse(it.parentFile.name) }
@@ -32,7 +18,6 @@ repositories {
         filter { includeGroup 'maven.modrinth' }
     }
 }
-sourceSets.main.java.srcDir old ? 'compat/1.21.11' : 'compat/26'
 fabricApi.configureTests {
     createSourceSet = true
     modId = 'labyvoice-test'
@@ -40,31 +25,22 @@ fabricApi.configureTests {
     enableClientGameTests = true
     eula = true
 }
-if (old) {
-    sourceSets.gametest.java.srcDir 'compat/1.21.11-test'
-    sourceSets.main.resources { srcDir 'compat/1.21.11'; exclude '**/*.java' }
-}
 
 dependencies {
-    minecraft "com.mojang:minecraft:$mc"
-    if (old) mappings loom.officialMojangMappings()
-    def mod = old ? 'modImplementation' : 'implementation'
-    add(mod, 'net.fabricmc:fabric-loader:0.20.1')
-    add(mod, "net.fabricmc.fabric-api:fabric-api:${deps[mc][0]}")
-    add(mod, "maven.modrinth:simple-voice-chat:${deps[mc][1]}")
+    minecraft 'com.mojang:minecraft:1.21.11'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.20.1'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.7+1.21.11'
+    modImplementation 'maven.modrinth:simple-voice-chat:uaXPjKjo'
     compileOnly files(voiceJar)
-    if (old) {
-        compileOnly files(friendJars)
-        gametestCompileOnly files(friendJars) // the mod loads them itself in the game
-    }
+    compileOnly files(friendJars)
+    gametestCompileOnly files(friendJars) // the mod loads them itself in the game
     testImplementation files(voiceJar)
 }
-tasks.withType(JavaCompile).configureEach { options.release = old ? 21 : 25; options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
 processResources {
-    def props = [version: version, build: mc, minecraft: range, java: old ? 21 : 25, voicechat: old ? '1.21.11-2.6' : '2.6',
-        menu: old ? ', "labyvoice.menu.mixins.json"' : '']
-    inputs.properties props
-    filesMatching('fabric.mod.json') { expand props }
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand version: version }
 }
 tasks.register('selfTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath

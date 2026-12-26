@@ -168,15 +168,15 @@ final class Pictures {
      * shortcut: a photo that is only marked as turned is sent unturned, read the EXIF orientation if anyone minds.
      */
     static Upload prepare(Path file) throws IOException {
-        if (!Files.isRegularFile(file)) throw new IllegalArgumentException("ikke et billede");
-        if (Files.size(file) > 64 * 1024 * 1024) throw new IllegalArgumentException("for stort");
+        if (!Files.isRegularFile(file)) throw new IllegalArgumentException("not a picture");
+        if (Files.size(file) > 64 * 1024 * 1024) throw new IllegalArgumentException("too large");
         return prepare(Files.readAllBytes(file));
     }
 
     static Upload prepare(byte[] data) throws IOException {
         return read(data, reader -> {
             if (reader.getFormatName().equalsIgnoreCase("gif")) {
-                if (data.length > LIMIT) throw new IllegalArgumentException("højst 15 MB");
+                if (data.length > LIMIT) throw new IllegalArgumentException("at most 15 MB");
                 return new Upload("image.gif", data, reader.getWidth(0), reader.getHeight(0));
             }
             BufferedImage image = still(reader, 1920, 1080); // LabyMod's own size, always below the limit
@@ -193,7 +193,7 @@ final class Pictures {
     private static <T> T read(byte[] data, Reading<T> reading) throws IOException {
         try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(data))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
-            if (!readers.hasNext()) throw new IllegalArgumentException("ikke et billede");
+            if (!readers.hasNext()) throw new IllegalArgumentException("not a picture");
             ImageReader reader = readers.next();
             try {
                 reader.setInput(in);
@@ -206,7 +206,7 @@ final class Pictures {
 
     private static BufferedImage still(ImageReader reader, int maxW, int maxH) throws IOException {
         int w = reader.getWidth(0), h = reader.getHeight(0);
-        if ((long) w * h > MAX_PIXELS) throw new IllegalArgumentException("for stort");
+        if ((long) w * h > MAX_PIXELS) throw new IllegalArgumentException("too large");
         // Skips dots while reading, so a huge picture never fills the memory
         int step = Math.max(1, Math.min(w / maxW, h / maxH));
         while ((long) w / step * (h / step) > MAX_DECODED) step++;

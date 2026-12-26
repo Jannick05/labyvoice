@@ -5,7 +5,6 @@ import de.maxhenkel.voicechat.gui.volume.PlayerVolumeEntry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
@@ -37,7 +36,6 @@ public final class VolumeScreen extends Compat.ClearScreen {
     @Override
     protected void init() {
         var font = Minecraft.getInstance().font;
-        if (!Compat.DRAWS_TITLE) addRenderableWidget(new StringWidget((width - font.width(title)) / 2, height / 2 - 26, font.width(title), 9, title, font));
         // Simple Voice Chat's own slider, which also saves the volume
         addRenderableWidget(Compat.volume(width / 2 - 100, height / 2 - 12,
                 new PlayerVolumeEntry.AdjustPlayerVolumeEntry(player.getUUID(), player.getScoreboardName())));

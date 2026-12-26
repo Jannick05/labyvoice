@@ -3,10 +3,11 @@
   "id": "labyvoice",
   "version": "${version}",
   "name": "LabyLink",
-  "description": "Lets Simple Voice Chat talk to LabyMod voice chat users on servers without Simple Voice Chat.",
+  "description": "Lets Simple Voice Chat talk to LabyMod voice chat users on servers without Simple Voice Chat. Downloads Simple Voice Chat from Modrinth if it is missing.",
   "environment": "client",
-  "entrypoints": { "client": ["labyvoice.LabyVoice"], "voicechat": ["labyvoice.MicPlugin"] },
-  "mixins": ["labyvoice.mixins.json"${menu}],
-  "custom": { "labyvoice:build": "${build}" },
-  "depends": { "fabricloader": ">=0.18.1", "fabric-api": "*", "voicechat": ">=${voicechat}", "minecraft": "${minecraft}", "java": ">=${java}" }
+  "entrypoints": { "client": ["labyvoice.Start"], "voicechat": ["labyvoice.MicPlugin"] },
+  "mixins": ["labyvoice.mixins.json", "labyvoice.menu.mixins.json"],
+  "custom": { "labyvoice:build": "1.21.11" },
+  "breaks": { "voicechat": "<1.21.11-2.6" },
+  "depends": { "fabricloader": ">=0.18.1", "fabric-api": "*", "minecraft": "1.21.11", "java": ">=21" }
 }

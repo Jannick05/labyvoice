@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "labyvoice.mixin",
+  "plugin": "labyvoice.Mixins",
   "compatibilityLevel": "JAVA_21",
   "client": ["ClientVoicechatAccessor", "KeyEventsMixin", "MicThreadMixin", "NameTagIconMixin", "PlayerStatesMixin", "PlayerTabOverlayMixin", "RenderEventsMixin"],
   "injectors": { "defaultRequire": 1 }

@@ -17,6 +17,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 
 /** Gets the newest release from GitHub when the game starts, and puts it in the mods folder when the game closes. */
@@ -33,10 +34,9 @@ final class Updater {
 
     static void start(Path dir) {
         if (!Talkers.autoUpdate || FabricLoader.getInstance().isDevelopmentEnvironment()) return;
+        Path jar = jar();
+        if (jar == null) return;
         ModContainer mod = FabricLoader.getInstance().getModContainer("labyvoice").orElseThrow();
-        if (mod.getOrigin().getKind() != ModOrigin.Kind.PATH || mod.getOrigin().getPaths().size() != 1) return;
-        Path jar = mod.getOrigin().getPaths().getFirst().toAbsolutePath();
-        if (!Files.isRegularFile(jar)) return;
         String build = mod.getMetadata().getCustomValue("labyvoice:build").getAsString(), installed = mod.getMetadata().getVersion().getFriendlyString();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             Update update = ready;
@@ -60,14 +60,37 @@ final class Updater {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (told || ready == null || mc.player == null || mc.player.tickCount < 100) return;
             told = true;
-            LabyVoice.status("version " + ready.version() + " er hentet og bliver aktiv, næste gang du starter spillet");
+            LabyVoice.status("version " + ready.version() + " is downloaded and will be used the next time you start the game");
         });
+    }
+
+    /** The file of this mod in the mods folder, or null when it does not run from there. */
+    static Path jar() {
+        ModOrigin origin = FabricLoader.getInstance().getModContainer("labyvoice").orElseThrow().getOrigin();
+        if (origin.getKind() != ModOrigin.Kind.PATH || origin.getPaths().size() != 1) return null;
+        Path jar = origin.getPaths().getFirst().toAbsolutePath();
+        return Files.isRegularFile(jar) ? jar : null;
+    }
+
+    /** Puts the file in its place only when it is the right one. */
+    static void download(String address, String sha256, Path file) throws IOException, InterruptedException {
+        Path part = file.resolveSibling(file.getFileName() + ".part"); // the game does not load this name
+        try {
+            HttpResponse<Path> answer = http().send(request(address), HttpResponse.BodyHandlers.ofFile(part));
+            if (answer.statusCode() != 200 || !Swap.sha256(part).equals(sha256)) throw new IOException(file.getFileName() + " was not downloaded correctly");
+            Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(part);
+        }
+    }
+
+    private static HttpClient http() {
+        return HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
     }
 
     /** Downloads the newest release for this Minecraft version, or answers null when there is nothing newer. */
     static Update fetch(String latest, String build, String installed, Path dir) throws IOException, InterruptedException, VersionParsingException {
-        HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
-        HttpResponse<String> answer = http.send(request(latest), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> answer = http().send(request(latest), HttpResponse.BodyHandlers.ofString());
         if (answer.statusCode() != 200) throw new IOException("GitHub answered " + answer.statusCode());
         JsonObject release = JsonParser.parseString(answer.body()).getAsJsonObject();
         String version = release.get("tag_name").getAsString().replaceFirst("^v", "");
@@ -81,11 +104,7 @@ final class Updater {
             String sha256 = asset.get("digest").getAsString().replaceFirst("^sha256:", "");
             Files.createDirectories(dir);
             Path file = dir.resolve("update.jar");
-            HttpResponse<Path> download = http.send(request(asset.get("browser_download_url").getAsString()), HttpResponse.BodyHandlers.ofFile(file));
-            if (download.statusCode() != 200 || !Swap.sha256(file).equals(sha256)) {
-                Files.delete(file);
-                throw new IOException(name + " was not downloaded correctly");
-            }
+            download(asset.get("browser_download_url").getAsString(), sha256, file);
             return new Update(version, name, sha256, file);
         }
         return null; // not made for this Minecraft version
