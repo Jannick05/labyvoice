@@ -51,6 +51,7 @@ public class LabyVoice implements ClientModInitializer {
         Talkers.load();
         Updater.start(game.resolve("labyvoice")); // first, so a new version can repair the rest
         Compat.addFriends(); // needs other files from LabyMod, so each works without the other
+        CosmeticsSetup.add();
         Path jar = Stream.of(game.resolve("labyvoice/voicechat.jar"), game.resolve(VOICE_JAR),
                         Path.of(String.valueOf(System.getenv("APPDATA")), ".minecraft", VOICE_JAR))
                 .filter(Files::isRegularFile).findFirst().orElse(null);
@@ -65,6 +66,7 @@ public class LabyVoice implements ClientModInitializer {
         TalkersScreen.addButton();
         VolumeScreen.addClicks();
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+            if (mc.screen != screen) return; // it closed itself while opening, as the group screen does without a group
             menu = screen;
             ScreenEvents.remove(screen).register(closed -> {
                 if (menu == closed) menu = null;

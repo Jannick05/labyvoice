@@ -607,10 +607,11 @@ public final class FriendsTest {
             String name = "labyconnect-" + file.split("/")[0], version = file.split("/")[1];
             Files.createFile(Files.createDirectories(libraries.resolve(name).resolve(version)).resolve(name + "-" + version + ".jar"));
         }
-        Method find = setup.getDeclaredMethod("friendJars", Path.class);
+        Method find = setup.getDeclaredMethod("newest", Path.class, String[].class);
         find.setAccessible(true);
-        String jars = find.invoke(null, libraries).toString();
-        if (!jars.contains("client-1.0.29.jar") || !jars.contains("protocol-1.0.29.jar") || !find.invoke(null, libraries.resolve("none")).equals(List.of())) throw new AssertionError(jars);
+        String[] names = {"labyconnect-client", "labyconnect-protocol"};
+        String jars = find.invoke(null, libraries, names).toString();
+        if (!jars.contains("client-1.0.29.jar") || !jars.contains("protocol-1.0.29.jar") || !find.invoke(null, libraries.resolve("none"), names).equals(List.of())) throw new AssertionError(jars);
     }
 
     /** Reads a private field, or sets it when a value is given. */

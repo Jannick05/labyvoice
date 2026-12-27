@@ -87,7 +87,8 @@ final class Compat {
         public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             var player = this instanceof VolumeScreen screen ? screen.player : minecraft.player;
             int x = width / 2 - 112, y = height / 2 - 76;
-            Look.panel(graphics, x, y, 224, 120, 56, this instanceof VolumeScreen ? "Volume" : "Widget and range", title.getString());
+            boolean volume = this instanceof VolumeScreen;
+            Look.panel(graphics, x, y, 224, volume ? 120 : 162, 56, volume ? "Volume" : "Settings", title.getString());
             figure.draw(graphics, player.getSkin(), x + 172, y + 2, 40, 50, mouseX, mouseY, false);
         }
     }

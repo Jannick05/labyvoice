@@ -21,12 +21,13 @@ import java.util.stream.Stream;
 
 /** Finds LabyMod's files for the friend list and starts it. Apart from Friends, which cannot load before the files are found. */
 final class FriendsSetup {
+    static final Path LIBRARIES = Path.of(String.valueOf(System.getenv("APPDATA")), "LabyMod/libraries/net/laby");
     private static Friends friends;
 
     /** The friend list needs other files from LabyMod than the voice chat does, so each works without the other. */
     static void add() {
         KeyMapping key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.labyvoice.friends", InputConstants.KEY_U, KeyMapping.Category.MULTIPLAYER));
-        List<Path> jars = friendJars(Path.of(String.valueOf(System.getenv("APPDATA")), "LabyMod/libraries/net/laby"));
+        List<Path> jars = newest(LIBRARIES, "labyconnect-client", "labyconnect-protocol");
         for (Path jar : jars) FabricLauncherBase.getLauncher().addToClassPath(jar, "net.laby.labyconnect.");
         if (jars.isEmpty()) {
             LabyVoice.LOG.error("LabyMod's friend list files were not found. Install LabyMod and start it once");
@@ -45,12 +46,12 @@ final class FriendsSetup {
         });
     }
 
-    /** The newest version of both files, or nothing. LabyMod keeps the old ones when it updates. */
-    static List<Path> friendJars(Path libraries) {
-        try (Stream<Path> versions = Files.list(libraries.resolve("labyconnect-client"))) {
+    /** The newest version that all these files have, or nothing. LabyMod keeps the old ones when it updates. */
+    static List<Path> newest(Path libraries, String... names) {
+        try (Stream<Path> versions = Files.list(libraries.resolve(names[0]))) {
             return versions.map(dir -> dir.getFileName().toString())
                     .sorted(Comparator.comparing(ModuleDescriptor.Version::parse).reversed())
-                    .map(version -> Stream.of("labyconnect-client", "labyconnect-protocol")
+                    .map(version -> Stream.of(names)
                             .map(name -> libraries.resolve(name).resolve(version).resolve(name + "-" + version + ".jar")).toList())
                     .filter(jars -> jars.stream().allMatch(Files::isRegularFile)).findFirst().orElse(List.of());
         } catch (IOException | IllegalArgumentException e) {

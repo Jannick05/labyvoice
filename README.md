@@ -10,7 +10,7 @@ An add-on for [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat) th
 
 - Microphone, speakers, push to talk and the volume of each player are set in Simple Voice Chat's menu.
 - When you or someone nearby talks, the name and head are shown with a green ring, yourself at the top. Open the chat (T) and click a player in the box to change their volume. While the chat is open, players stay in the box for 30 seconds after they have talked.
-- Press `LabyLink: widget and range` in Simple Voice Chat's menu to move the box and to choose how far away you can hear LabyMod users (8-100 blocks; full volume for the first half of the way, as in LabyMod). The range only changes what you hear, and the server still has to show you the player.
+- Press `LabyLink settings` in Simple Voice Chat's menu to move the box and to choose how far away you can hear LabyMod users (8-100 blocks; full volume for the first half of the way, as in LabyMod). The range only changes what you hear, and the server still has to show you the player.
 - In the player list (Tab), a speaker to the right marks those who have voice chat on: grey when quiet, green with sound waves when talking. The same icons are beside the name tags instead of Simple Voice Chat's own, with a red cross for those who have turned voice chat off. LabyMod only tells about players nearby, so other LabyMod users get no icon.
 - Players who are muted have a cross over a coloured speaker: red when LabyMod has muted them everywhere, gold when the server you play on has. The list with volumes says it in words. As in LabyMod you do not hear them, unless they are your LabyMod friend and online.
 - Servers only send their mutes to LabyMod users, so LabyLink tells every server you join that you use LabyMod. The server may then also send things that only LabyMod can show.
@@ -35,6 +35,15 @@ Press U (can be changed under Controls, Multiplayer) to see your LabyMod friend 
 - Groups, videos, other files and LabyMod emotes are not shown, and there is no GIF search. Friends are added in LabyMod.
 
 Simple Voice Chat's own menu has the same look as the friend list. Only the drawing is changed; the buttons work as before.
+
+## LabyMod cosmetics
+
+Hats, wings, cloaks, pets and the other LabyMod cosmetics are shown on other players and on yourself. Each has its own switch under `LabyLink settings` in Simple Voice Chat's menu.
+
+- LabyMod has to be installed and started once, because the `labylib` files are loaded from `%APPDATA%/LabyMod`.
+- To find out what someone wears, the mod sends the UUID of each player within 48 blocks, and your own, to laby.net, and downloads the models and pictures from labymod.net. With a switch off, those players are not looked up.
+- You see your own cosmetics in third person and in the inventory. Buy and choose them in LabyMod or on laby.net; changes are shown within five minutes.
+- Pets walk straight to their owner, also through walls. Name tags on pets, particles, cosmetics on your arm in first person, moving clock hands and items held by cosmetics are not shown.
 
 ## Updates
 

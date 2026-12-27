@@ -70,6 +70,7 @@ public class ScreensTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         context.runOnClient(ScreensTest::startTwice);
         context.runOnClient(mc -> VoicechatClient.CLIENT_CONFIG.onboardingFinished.set(true));
+        context.runOnClient(mc -> CosmeticsTest.serve()); // before anyone is looked up at LabyMod
         try (var world = context.worldBuilder().create()) {
             context.waitTicks(40);
             context.runOnClient(mc -> {
@@ -106,10 +107,14 @@ public class ScreensTest implements FabricClientGameTest {
                 context.setScreen(screen);
                 context.waitTicks(5);
                 context.takeScreenshot(name);
+                context.runOnClient(mc -> {
+                    if (LabyVoice.menu != mc.screen) throw new AssertionError("the microphone would stay off after " + name);
+                });
             });
             context.setScreen(() -> null);
             microphone(context);
             talkers(context);
+            CosmeticsTest.run(context);
             FriendsTest.run(context);
             // Silent audio through the real playback path
             UUID self = context.computeOnClient(mc -> mc.player.getUUID());
@@ -203,7 +208,7 @@ public class ScreensTest implements FabricClientGameTest {
         context.getInput().pressKey(KeyEvents.KEY_VOICE_CHAT);
         context.waitForScreen(VoiceChatScreen.class);
         context.takeScreenshot("menu-button");
-        context.clickScreenButton("LabyLink: widget and range");
+        context.clickScreenButton("LabyLink settings");
         context.waitForScreen(TalkersScreen.class);
         double[] size = context.computeOnClient(mc -> new double[]{mc.getWindow().getGuiScale(), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()});
         double scale = size[0], width = size[1], height = size[2];

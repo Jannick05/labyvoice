@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
-/** Drag the box to where it should be, and choose how far away players can be heard. */
+/** The settings: drag the box to where it should be, and choose how far away players can be heard and whose cosmetics are shown. */
 public final class TalkersScreen extends Compat.ClearScreen {
     static boolean open;
 
@@ -21,7 +21,7 @@ public final class TalkersScreen extends Compat.ClearScreen {
     static void addButton() {
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (!(screen instanceof VoiceChatScreen menu)) return;
-            Compat.widgets(screen).add(Button.builder(Component.literal("LabyLink: widget and range"),
+            Compat.widgets(screen).add(Button.builder(Component.literal("LabyLink settings"),
                     button -> mc.setScreenAndShow(new TalkersScreen())).bounds(width / 2 - 97, height - menu.getGuiTop() + 4, 195, 20).build());
         });
     }
@@ -30,7 +30,9 @@ public final class TalkersScreen extends Compat.ClearScreen {
     protected void init() {
         open = true;
         addRenderableWidget(new RangeSlider(width / 2 - 100, height / 2 - 12));
-        addRenderableWidget(Compat.done(width / 2 - 100, height / 2 + 12, this::onClose));
+        addRenderableWidget(new Look.Switch(width / 2 - 100, height / 2 + 14, 200, "LabyMod cosmetics on others", Talkers.otherCosmetics, on -> Talkers.otherCosmetics = on));
+        addRenderableWidget(new Look.Switch(width / 2 - 100, height / 2 + 32, 200, "LabyMod cosmetics on yourself", Talkers.ownCosmetics, on -> Talkers.ownCosmetics = on));
+        addRenderableWidget(Compat.done(width / 2 - 100, height / 2 + 54, this::onClose));
         addRenderableWidget(new Example());
     }
 

@@ -34,6 +34,8 @@ public final class Talkers {
     public static double x = 0, y = 0.3;
     /** For the friend list: whether friends see your server, and those who are always at the top. */
     static boolean showServer = true, autoUpdate = true;
+    /** Whether LabyMod's cosmetics are shown. */
+    static boolean otherCosmetics = true, ownCosmetics = true;
     static final Set<UUID> pinned = new LinkedHashSet<>();
 
     /** The mouse is free, so players stay in the box for a while after talking. Otherwise they would be gone before you hit them. */
@@ -101,6 +103,8 @@ public final class Talkers {
             y = Math.clamp(Double.parseDouble(file.getProperty("y", "0.3")), 0, 1);
             autoUpdate = Boolean.parseBoolean(file.getProperty("autoUpdate", "true"));
             showServer = Boolean.parseBoolean(file.getProperty("showServer", "true"));
+            otherCosmetics = Boolean.parseBoolean(file.getProperty("otherCosmetics", "true"));
+            ownCosmetics = Boolean.parseBoolean(file.getProperty("ownCosmetics", "true"));
             for (String id : file.getProperty("pinned", "").split(",")) if (!id.isBlank()) pinned.add(UUID.fromString(id));
         } catch (IOException | IllegalArgumentException e) {
             LabyVoice.LOG.warn("Could not read {}, using the default for the rest", FILE, e);
@@ -114,6 +118,8 @@ public final class Talkers {
         file.setProperty("y", String.valueOf(y));
         file.setProperty("autoUpdate", String.valueOf(autoUpdate));
         file.setProperty("showServer", String.valueOf(showServer));
+        file.setProperty("otherCosmetics", String.valueOf(otherCosmetics));
+        file.setProperty("ownCosmetics", String.valueOf(ownCosmetics));
         file.setProperty("pinned", pinned.stream().map(UUID::toString).collect(Collectors.joining(",")));
         try (Writer writer = Files.newBufferedWriter(FILE)) {
             file.store(writer, "LabyLink");
