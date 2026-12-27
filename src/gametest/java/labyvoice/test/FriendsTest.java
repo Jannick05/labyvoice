@@ -41,6 +41,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.stream.Stream;
 import java.util.concurrent.CompletableFuture;
 
 /** The friend list against a made-up server, called by ScreensTest. */
@@ -174,6 +175,18 @@ public final class FriendsTest {
             throw new AssertionError(e);
         }
 
+        // When a friend was last online, or only that they are offline if LabyMod does not tell it
+        Friends.Friend kim = friends.list().stream().filter(friend -> friend.entry.getName().equals("Kim")).findFirst().orElseThrow();
+        Friends.Friend unknown = friends.list().stream().filter(friend -> friend.entry.getName().equals("Offline0")).findFirst().orElseThrow();
+        if (!text("where", kim).equals("Last online 3 hours ago") || !text("where", unknown).equals("Offline")) throw new AssertionError(text("where", kim) + ", " + text("where", unknown));
+        long now = 1_800_000_000_000L, minute = 60_000, day = 24 * 60 * minute;
+        List<String> ago = Stream.of(-minute, minute - 1, minute, 59 * minute, 60 * minute, day - 1, day, 7 * day - 1).map(past -> text("ago", now - past, now)).toList();
+        if (!ago.equals(List.of("just now", "just now", "1 minute ago", "59 minutes ago", "1 hour ago", "23 hours ago", "1 day ago", "6 days ago"))) throw new AssertionError(ago.toString());
+        if (!text("ago", now - 9 * day, now).matches("\\d+ Jan 2027")) throw new AssertionError(text("ago", now - 9 * day, now));
+        click(context, "Kim");
+        context.waitTicks(3);
+        context.takeScreenshot("friend-offline");
+
         // The first message to a friend without a chat names the friend instead
         click(context, "Eva");
         context.waitTicks(3);
@@ -212,6 +225,19 @@ public final class FriendsTest {
             context.takeScreenshot("friend-sky-" + time.substring(1, 3));
         }
         context.runOnClient(mc -> field(look(), null, "clock", Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC)));
+    }
+
+    private static String text(String method, Object... values) {
+        try {
+            for (Method each : Class.forName("labyvoice.FriendsScreen").getDeclaredMethods()) {
+                if (!each.getName().equals(method)) continue;
+                each.setAccessible(true);
+                return (String) each.invoke(null, values);
+            }
+            throw new AssertionError("no " + method);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static Class<?> look() {

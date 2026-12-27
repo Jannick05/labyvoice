@@ -281,7 +281,7 @@ public final class FriendsScreen extends Screen {
             Look.face(g, chat.id, titleX + 3, middle - 8, 16);
             titleX += 30;
         }
-        titleEnd = Look.title(g, small, chat == null ? "YOUR FRIENDS" : chat.entry.getName(), titleX, middle, left + w - 37 - (chat == null ? 0 : 40) - titleX);
+        titleEnd = Look.title(g, small, chat == null ? "YOUR FRIENDS" : chat.entry.getName(), titleX, middle, left + w - 37 - (chat == null ? 0 : 40) - titleX, chat != null);
         if (chat != null) {
             boolean covered = covered();
             figure(chat).draw(g, Look.skin(chat.id), left + w - 74, top + 2, 40, hero - 6, covered ? left : mouseX, covered ? top + h : mouseY, chat.typing());
@@ -517,7 +517,9 @@ public final class FriendsScreen extends Screen {
         return !friend.online() || server == null ? "" : server.strip();
     }
 
+    /** What the friend does now, or when they were last online if LabyMod tells it. */
     private static String where(Friends.Friend friend) {
+        if (!friend.online() && friend.entry.getLastOnline() > 0) return "Last online " + ago(friend.entry.getLastOnline(), System.currentTimeMillis());
         String server = server(friend);
         return status(friend) + (server.isEmpty() ? "" : " on " + server);
     }
@@ -547,6 +549,19 @@ public final class FriendsScreen extends Screen {
             case AWAY -> Look.GOLD;
             default -> Look.GREEN;
         };
+    }
+
+    private static String ago(long then, long now) {
+        long minutes = Math.max(0, now - then) / 60_000;
+        if (minutes < 1) return "just now";
+        if (minutes < 60) return count(minutes, "minute");
+        if (minutes < 24 * 60) return count(minutes / 60, "hour");
+        if (minutes < 7 * 24 * 60) return count(minutes / 60 / 24, "day");
+        return Instant.ofEpochMilli(then).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH));
+    }
+
+    private static String count(long number, String unit) {
+        return number + " " + unit + (number == 1 ? "" : "s") + " ago";
     }
 
     private static String time(long millis) {

@@ -115,7 +115,7 @@ final class Look {
     static void panel(GuiGraphics g, int x, int y, int w, int h, int hero, String small, String title) {
         int room = w - 70;
         panel(g, x, y, w, h, hero, x + 12 + Math.min(room, Math.max(font().width(small.toUpperCase(Locale.ROOT)) + small.length(), font().width(title) * 3 / 2)));
-        title(g, small, title, x + 12, y + (hero - GROUND) / 2, room);
+        title(g, small, title, x + 12, y + (hero - GROUND) / 2, room, false);
     }
 
     /** Clouds, stars, the sun and the moon stay to the right of titleEnd. The shift chooses another part of the ground. */
@@ -170,13 +170,13 @@ final class Look {
         g.fill(x, y + 4 * s, x + 14 * s, y + 5 * s, shade | (color >> 1 & 0x7F7F7F) + (color >> 2 & 0x3F3F3F));
     }
 
-    /** A small line above a large title with a thick edge. Returns where the title ends. */
-    static int title(GuiGraphics g, String small, String title, int x, int middle, int room) {
-        int at = x;
-        for (char letter : clip(small.toUpperCase(Locale.ROOT), room * 6 / 7).toCharArray()) {
-            g.drawString(font(), String.valueOf(letter), at, middle - 12, 0xFFE4EEFF, false);
-            at += font().width(String.valueOf(letter)) + 1;
-        }
+    /** A small line above or below a large title with a thick edge. Returns where the title ends. */
+    static int title(GuiGraphics g, String small, String title, int x, int middle, int room, boolean below) {
+        int smallY = below ? middle + 4 : middle - 12;
+        String line = clip(small.toUpperCase(Locale.ROOT), room * 6 / 7);
+        // Below the title it is in front of the grass, so it needs the edge too
+        if (below) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) spaced(g, line, x + dx, smallY + dy, TITLE_EDGE);
+        int at = spaced(g, line, x, smallY, 0xFFE4EEFF);
         // Only sizes where every dot in the letters fills whole pixels on the screen
         int pixel = Minecraft.getInstance().getWindow().getGuiScale();
         int size = Math.round(1.5f * pixel);
@@ -184,12 +184,21 @@ final class Look {
         float scale = size / (float) pixel;
         String shown = clip(title, (int) (room / scale));
         g.pose().pushMatrix();
-        g.pose().translate(x, middle - 1 + Math.max(0, 1.5f - scale) * 4);
+        g.pose().translate(x, middle - (below ? 11 : 1) + Math.max(0, 1.5f - scale) * 4);
         g.pose().scale(scale, scale);
         for (int dy = -1; dy <= 2; dy++) for (int dx = -1; dx <= 1; dx++) g.drawString(font(), shown, dx, dy, TITLE_EDGE, false);
         g.drawString(font(), shown, 0, 0, TEXT, false);
         g.pose().popMatrix();
         return Math.max(at, x + Math.round(font().width(shown) * scale));
+    }
+
+    /** Returns where the text ends. */
+    private static int spaced(GuiGraphics g, String text, int x, int y, int color) {
+        for (char letter : text.toCharArray()) {
+            g.drawString(font(), String.valueOf(letter), x, y, color, false);
+            x += font().width(String.valueOf(letter)) + 1;
+        }
+        return x;
     }
 
     /** Bold, but only half a dot wider than normal. */

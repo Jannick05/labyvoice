@@ -138,7 +138,7 @@ final class FakeLaby {
             log.add("subscribe " + packet.getTopic());
             if (packet.getTopic().equals("friends")) {
                 List<FriendEntry> friends = new ArrayList<>(List.of(
-                        new FriendEntry(KIM, "Kim", UserStatus.OFFLINE, DeviceType.UNKNOWN, 0, 0, 0),
+                        new FriendEntry(KIM, "Kim", UserStatus.OFFLINE, DeviceType.UNKNOWN, 0, System.currentTimeMillis() - 3 * 3_600_000, 0),
                         new FriendEntry(EVA, "Eva", UserStatus.AWAY, DeviceType.APP, 0, 0, 0),
                         new FriendEntry(BO, "Bo", UserStatus.ONLINE, DeviceType.CLIENT, 0, 0, BO_CHAT, new ServerPresence("example.net", 25565, "", false, 0))));
                 friends.add(new FriendEntry(new UUID(2, 1), "Lea", UserStatus.BUSY, DeviceType.LAUNCHER, 0, 0, 0));

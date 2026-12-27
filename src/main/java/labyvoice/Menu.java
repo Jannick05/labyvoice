@@ -43,7 +43,7 @@ public final class Menu {
         if (Minecraft.getInstance().level == null) return false;
         int above = above(screen), w = screen.width - 2 * screen.getGuiLeft();
         if (above < 16) g.drawCenteredString(Minecraft.getInstance().font, title, screen.width / 2, screen.getGuiTop() + 1 - above / 2, Look.TEXT);
-        else Look.title(g, "Simple Voice Chat", title, screen.getGuiLeft() + 10, screen.getGuiTop() - above + (above + 19 - Look.GROUND) / 2, w - 60);
+        else Look.title(g, "Simple Voice Chat", title, screen.getGuiLeft() + 10, screen.getGuiTop() - above + (above + 19 - Look.GROUND) / 2, w - 60, false);
         return true;
     }
 
