@@ -7,18 +7,22 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.laby.lib.bedrock.animation.AnimationFile;
 import net.laby.lib.bedrock.geometry.GeometryFile;
 import net.laby.lib.bedrock.molang.MolangEngine;
+import net.laby.lib.cosmetics.AttachmentPoint;
 import net.laby.lib.cosmetics.Cosmetic;
 import net.laby.lib.cosmetics.CosmeticOptions;
 import net.laby.lib.cosmetics.LabyGson;
 import net.laby.lib.cosmetics.TextureType;
 import net.laby.lib.model.Rig;
+import net.laby.lib.model.RigMesh;
 import net.laby.lib.model.RigBuilder;
 import net.laby.lib.model.animation.Clip;
 import net.laby.lib.model.animation.ClipLoader;
 import net.laby.lib.model.animation.ClipMeta;
 import net.laby.lib.model.animation.ClipPlayer;
 import net.laby.lib.model.animation.TriggerSet;
+import net.laby.lib.platform.game.AnimationSubject;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
@@ -56,10 +60,48 @@ final class Wardrobe {
     private static final ExecutorService LOADER = Executors.newFixedThreadPool(4, Thread.ofVirtual().factory());
 
     /** All frames of a moving picture are below each other. */
-    record Picture(Identifier texture, boolean translucent, int frames, int delay) {
+    record Picture(Identifier texture, boolean translucent, int frames, int delay, byte[] pixels, int width) {
+        private static final int SEEN = 1, SEEN_THROUGH = 2;
+
+        /** For each pixel of a frame, whether it can be seen, and seen through, in any of the frames. Null when the frames do not fit. */
+        static byte[] pixels(int[] colors, int width, int height, int frames) {
+            if (height % frames != 0) return null;
+            byte[] pixels = new byte[width * (height / frames)];
+            for (int i = 0; i < colors.length; i++) {
+                int alpha = colors[i] >>> 24;
+                pixels[i % pixels.length] |= (byte) ((alpha > 20 ? SEEN : 0) | (alpha < 255 ? SEEN_THROUGH : 0)); // the game leaves out what is below 25
+            }
+            return pixels;
+        }
+
+        boolean empty(List<RigMesh.Vertex> face) {
+            return pixels != null && (flags(face) & SEEN) == 0;
+        }
+
+        boolean solid(List<RigMesh.Vertex> face) {
+            return pixels != null && (flags(face) & SEEN_THROUGH) == 0;
+        }
+
+        private int flags(List<RigMesh.Vertex> face) {
+            int height = pixels.length / width;
+            float left = Float.MAX_VALUE, top = Float.MAX_VALUE, right = -Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+            for (RigMesh.Vertex vertex : face) {
+                left = Math.min(left, vertex.u() * width);
+                right = Math.max(right, vertex.u() * width);
+                top = Math.min(top, vertex.v() * height);
+                bottom = Math.max(bottom, vertex.v() * height);
+            }
+            if (left < -0.01f || top < -0.01f || right > width + 0.01f || bottom > height + 0.01f) return SEEN | SEEN_THROUGH;
+            int flags = 0;
+            for (int y = Math.max(0, (int) (top + 0.01f)); y < Math.min(height, Math.ceil(bottom - 0.01f)); y++) {
+                for (int x = Math.max(0, (int) (left + 0.01f)); x < Math.min(width, Math.ceil(right - 0.01f)); x++) flags |= pixels[y * width + x];
+                if (flags == (SEEN | SEEN_THROUGH)) break;
+            }
+            return flags == 0 ? SEEN | SEEN_THROUGH : flags; // smaller than a pixel
+        }
     }
 
-    record Shape(Rig rig, CosmeticLayer.Effect[] effects, boolean inverted, List<Clip> clips) {
+    record Shape(Rig rig, CosmeticLayer.Effect[] effects, List<Clip> clips) {
     }
 
     /** One cosmetic on one player, with its own animation. */
@@ -67,8 +109,14 @@ final class Wardrobe {
         final Cosmetic cosmetic;
         final CosmeticOptions options;
         final String texture;
+        /** How far away it is shown, in blocks. */
+        final double reach;
         final ClipPlayer<Clip> player = new ClipPlayer<>(Clip.TIMING);
+        /** For the left and the right side. */
+        final CosmeticMesh[] meshes = new CosmeticMesh[2];
         TriggerSet clips;
+        AnimationSubject subject;
+        AvatarRenderState state;
         boolean wasMoving, wasCrouching, broken;
         long triggered, moved;
         /** For pets: where a walking one is, and how far a flying one is on its way from the shoulder, 0 to 1. */
@@ -76,7 +124,9 @@ final class Wardrobe {
         float yaw, yawBefore, away, awayBefore;
         boolean walking;
 
-        Worn(Cosmetic cosmetic, CosmeticOptions options, String texture) {
+        /** As in LabyMod, the first one on each part of the body is always shown, and the more there are before it, the sooner it is left out. */
+        Worn(Cosmetic cosmetic, CosmeticOptions options, String texture, int before) {
+            this.reach = before == 0 || cosmetic.hideCape() ? Double.MAX_VALUE : 4 + 3 * (5 - Math.min(5, before));
             this.cosmetic = cosmetic;
             this.options = options;
             this.texture = texture;
@@ -127,6 +177,7 @@ final class Wardrobe {
 
     static List<Worn> read(Map<Integer, Cosmetic> all, String answer, UUID player) {
         List<Worn> worn = new ArrayList<>();
+        Map<AttachmentPoint, Integer> count = new HashMap<>();
         for (JsonElement entry : JsonParser.parseString(answer).getAsJsonObject().getAsJsonArray("c")) {
             Cosmetic cosmetic = all.get(entry.getAsJsonObject().get("i").getAsInt());
             // shortcut: 11 cosmetics that mix their picture with the skin are left out, draw the skin into the picture to add them
@@ -135,7 +186,7 @@ final class Wardrobe {
             JsonElement values = entry.getAsJsonObject().get("d");
             if (values != null && values.isJsonArray()) for (JsonElement value : values.getAsJsonArray()) data.add(value.isJsonNull() ? null : value.getAsString());
             CosmeticOptions options = CosmeticOptions.read(cosmetic.id(), cosmetic.options(), cosmetic.defaultData(), data);
-            worn.add(new Worn(cosmetic, options, address(cosmetic, options, player)));
+            worn.add(new Worn(cosmetic, options, address(cosmetic, options, player), count.merge(cosmetic.attachedTo(), 1, Integer::sum) - 1));
         }
         return worn;
     }
@@ -155,7 +206,7 @@ final class Wardrobe {
             GeometryFile geometry = LabyGson.gson().fromJson(text("cosmetics/" + id + "/geo.json"), GeometryFile.class);
             Rig rig = RigBuilder.fromBedrock(geometry);
             var effects = rig.nodes().stream().map(CosmeticLayer.Effect::of).toArray(CosmeticLayer.Effect[]::new);
-            return new Shape(rig, effects, rig.hasInvertedNodes(), clips(id));
+            return new Shape(rig, effects, clips(id));
         }))));
     }
 
@@ -186,9 +237,10 @@ final class Wardrobe {
             int delay = frames == 1 ? 50 : delay(address);
             NativeImage image = NativeImage.read(png);
             boolean translucent = false;
-            for (int pixel : image.getPixels()) translucent |= pixel >>> 24 > 25 && pixel >>> 24 < 255;
+            int[] colors = image.getPixels();
+            for (int pixel : colors) translucent |= pixel >>> 24 > 25 && pixel >>> 24 < 255;
             Identifier id = Identifier.fromNamespaceAndPath("labyvoice", "cosmetic/" + COUNT.getAndIncrement());
-            return Map.entry(image, new Picture(id, translucent, frames, delay));
+            return Map.entry(image, new Picture(id, translucent, frames, delay, Picture.pixels(colors, width, height, frames), width));
         }).thenApplyAsync(loaded -> {
             Identifier id = loaded.getValue().texture();
             Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, loaded.getKey()));

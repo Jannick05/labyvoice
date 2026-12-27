@@ -8,32 +8,24 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import net.laby.lib.bedrock.molang.MolangContext;
 import net.laby.lib.cosmetics.AttachmentPoint;
 import net.laby.lib.cosmetics.CosmeticType;
 import net.laby.lib.cosmetics.MirrorType;
 import net.laby.lib.cosmetics.MoveType;
 import net.laby.lib.cosmetics.Side;
-import net.laby.lib.model.RigMesh;
 import net.laby.lib.model.RigNode;
-import net.laby.lib.model.animation.ChannelKeyframe;
-import net.laby.lib.model.animation.Clip;
-import net.laby.lib.model.animation.KeyframeChannel;
 import net.laby.lib.model.animation.Trigger;
-import net.laby.lib.model.animation.Vec3Writer;
 import net.laby.lib.platform.game.AnimationSubject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Pose;
@@ -53,7 +45,7 @@ import java.util.UUID;
 /** Draws LabyMod's cosmetics on players. */
 final class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static final double DISTANCE = 48; // blocks
-    private static final long START = System.currentTimeMillis();
+    static final long START = System.currentTimeMillis();
 
     /** Names like physics_50_fgs_nnn_tail tell what LabyMod does with a part. */
     record Effect(Kind kind, String[] words) {
@@ -114,8 +106,11 @@ final class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     @Override
     public void submit(PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState state, float yRot, float xRot) {
         if (state.isInvisible || state.isSpectator) return;
-        for (Worn worn : worn(state)) {
-            if (worn.broken) continue;
+        List<Worn> all = worn(state);
+        if (all.isEmpty()) return;
+        double away = Math.sqrt(Minecraft.getInstance().player.distanceToSqr(state.x, state.y, state.z));
+        for (Worn worn : all) {
+            if (worn.broken || away > worn.reach) continue;
             pose.pushPose();
             try {
                 draw(worn, pose, out, light, state);
@@ -133,7 +128,7 @@ final class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         if (cosmetic.hideCape() && !state.showCape) return;
         if ((cosmetic.hideCape() || cosmetic.name().contains("Cloak")) && state.chestEquipment.is(Items.ELYTRA)) return; // the name also finds what is worn on a cloak
         Shape shape = Wardrobe.shape(cosmetic.id());
-        Picture picture = worn.texture == null ? new Picture(skin(worn, state), true, 1, 50) : Wardrobe.picture(worn);
+        Picture picture = worn.texture == null ? new Picture(skin(worn, state), true, 1, 50, null, 0) : Wardrobe.picture(worn);
         if (shape == null || picture == null) return;
 
         boolean moving = state.walkAnimationSpeed > 0.1f, right = worn.options.shoulderSide() == Side.RIGHT, slim = state.skin.model() == PlayerModelType.SLIM;
@@ -208,106 +203,41 @@ final class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static void draw(Worn worn, Shape shape, Picture picture, PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState state, boolean moving, boolean slim, boolean right) {
         float scale = (float) worn.cosmetic.scale();
         pose.scale(scale, scale, scale);
-        float tick = (System.currentTimeMillis() - START) / 50f;
-        animate(worn, shape, state, moving, tick);
-        Clip clip = worn.player.playing(tick);
-        long progress = worn.player.progressMillis(tick);
-        MolangContext context = new MolangContext();
-        context.setQuery("anim_time", progress / 1000.0);
-
-        List<RigNode> nodes = shape.rig().nodes();
-        Matrix4f[] places = new Matrix4f[nodes.size()]; // null when hidden
-        int[] colors = new int[nodes.size()];
-        boolean[] glows = new boolean[nodes.size()];
-        float[] position = new float[3], turn = new float[3], size = new float[3];
-        for (int i = 0; i < places.length; i++) { // parents come first
-            RigNode node = nodes.get(i);
-            int parent = node.parent();
-            Effect effect = shape.effects()[i];
-            if (parent >= 0 && places[parent] == null || effect != null && effect.kind() == Effect.Kind.LAYER && !visible(effect.words(), worn, slim, right)) continue;
-            colors[i] = parent < 0 ? -1 : colors[parent];
-            glows[i] = parent >= 0 && glows[parent];
-            position[0] = position[1] = position[2] = turn[0] = turn[1] = turn[2] = 0;
-            size[0] = size[1] = size[2] = 1;
-            if (effect != null) switch (effect.kind()) {
-                case COLOR -> colors[i] = color(effect.words(), worn, colors[i]);
-                case GLOW -> glows[i] = true;
-                case PHYSICS -> physics(effect.words(), state, turn);
-                case HEAD_GRAVITY -> gravity(effect.words(), state, turn);
-                case ORIENTATION -> orientation(effect.words(), state, nodes, parent, turn);
-                case LAYER -> {
-                }
-            }
-            var track = clip == null ? null : clip.track(node.name());
-            if (track != null) {
-                sample(track.position(), progress, context, position);
-                sample(track.rotation(), progress, context, turn);
-                sample(track.scale(), progress, context, size);
-            }
-            var at = node.translation();
-            var rotation = node.rotation();
-            places[i] = (parent < 0 ? new Matrix4f() : new Matrix4f(places[parent])).translate((at.x() + position[0]) / 16, (at.y() + position[1]) / 16, (at.z() + position[2]) / 16)
-                    .rotateZ(turn[2] + (rotation == null ? 0 : rotation.z())).rotateY(turn[1] + (rotation == null ? 0 : rotation.y())).rotateX(turn[0] + (rotation == null ? 0 : rotation.x()))
-                    .scale(size[0], size[1], size[2]);
-        }
+        CosmeticMesh mesh = worn.meshes[right ? 1 : 0];
+        if (mesh == null || mesh.shape != shape || !mesh.picture.equals(picture) || mesh.slim != slim) mesh = worn.meshes[right ? 1 : 0] = new CosmeticMesh(worn, shape, picture, slim, right);
+        mesh.pose(worn, state, moving);
+        CosmeticMesh ready = mesh;
         float frame = 1f / picture.frames(), first = System.currentTimeMillis() / picture.delay() % picture.frames() * frame;
         var type = picture.translucent() ? RenderTypes.entityTranslucent(picture.texture()) : RenderTypes.entityCutoutNoCull(picture.texture());
-        out.submitCustomGeometry(pose, type, (last, buffer) -> cubes(shape, false, last, buffer, places, colors, glows, light, first, frame));
+        if (mesh.hasNormal()) out.submitCustomGeometry(pose, type, (last, buffer) -> ready.write(false, last, buffer, light, first, frame));
         // Cubes turned inside out are outlines, of which only the far side is shown
-        if (shape.inverted()) out.submitCustomGeometry(pose, RenderTypes.entityCutout(picture.texture()), (last, buffer) -> cubes(shape, true, last, buffer, places, colors, glows, light, first, frame));
-    }
-
-    /** Exactly on a keyframe, the library returns it instead of writing its values. */
-    private static void sample(KeyframeChannel<ChannelKeyframe, MolangContext> channel, long time, MolangContext context, float[] out) {
-        ChannelKeyframe exact = channel.sample(time, context, out, Vec3Writer.FLOAT_ARRAY);
-        if (exact == null) return;
-        out[0] = exact.x();
-        out[1] = exact.y();
-        out[2] = exact.z();
-    }
-
-    private static void cubes(Shape shape, boolean inverted, PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer buffer, Matrix4f[] places, int[] colors, boolean[] glows,
-                              int light, float first, float frame) {
-        Matrix4f place = new Matrix4f();
-        Vector3f at = new Vector3f(), normal = new Vector3f();
-        for (RigMesh.Cube cube : shape.rig().mesh().cubes()) {
-            int node = cube.node();
-            if (places[node] == null || shape.rig().nodes().get(node).inverted() != inverted) continue;
-            pose.pose().mul(places[node], place);
-            for (RigMesh.Quad quad : cube.quads()) {
-                place.transformDirection(normal.set(quad.normal().x(), quad.normal().y(), quad.normal().z()));
-                if (normal.lengthSquared() > 0) normal.normalize();
-                for (RigMesh.Vertex vertex : quad.vertices()) {
-                    place.transformPosition(at.set(vertex.x() / 16, vertex.y() / 16, vertex.z() / 16));
-                    buffer.addVertex(at.x, at.y, at.z, colors[node], vertex.u(), first + vertex.v() * frame, OverlayTexture.NO_OVERLAY, glows[node] ? LightTexture.FULL_BRIGHT : light, normal.x, normal.y, normal.z);
-                }
-            }
-        }
+        if (mesh.hasInverted()) out.submitCustomGeometry(pose, RenderTypes.entityCutout(picture.texture()), (last, buffer) -> ready.write(true, last, buffer, light, first, frame));
     }
 
     /** Chooses the animation the way LabyMod does. */
-    private static void animate(Worn worn, Shape shape, AvatarRenderState state, boolean moving, float tick) {
+    static void animate(Worn worn, Shape shape, AvatarRenderState state, boolean moving, float tick) {
         if (shape.clips().isEmpty()) return;
         if (worn.clips == null) worn.clips = Wardrobe.triggers(shape);
+        worn.state = state;
         // shortcut: the rest of what an animation can ask about the player is answered with 0, no cosmetic looked at uses it
-        var subject = (AnimationSubject) Proxy.newProxyInstance(AnimationSubject.class.getClassLoader(), new Class<?>[]{AnimationSubject.class}, (proxy, method, args) -> switch (method.getName()) {
-            case "crouching" -> state.isCrouching;
-            case "inWater" -> state.isInWater;
-            case "onGround" -> !state.isFallFlying;
+        if (worn.subject == null) worn.subject = (AnimationSubject) Proxy.newProxyInstance(AnimationSubject.class.getClassLoader(), new Class<?>[]{AnimationSubject.class}, (proxy, method, args) -> switch (method.getName()) {
+            case "crouching" -> worn.state.isCrouching;
+            case "inWater" -> worn.state.isInWater;
+            case "onGround" -> !worn.state.isFallFlying;
             default -> method.getReturnType() == boolean.class ? (Object) false : method.getReturnType() == int.class ? (Object) 0 : method.getReturnType() == double.class ? (Object) 0.0 : (Object) 0f;
         });
-        if (state.isCrouching != worn.wasCrouching) worn.clips.handle(Trigger.sneakingToggle(false, state.isCrouching), worn.player, subject, tick);
-        if (moving != worn.wasMoving) worn.clips.handle(Trigger.movingToggle(false, moving), worn.player, subject, tick);
+        if (state.isCrouching != worn.wasCrouching) worn.clips.handle(Trigger.sneakingToggle(false, state.isCrouching), worn.player, worn.subject, tick);
+        if (moving != worn.wasMoving) worn.clips.handle(Trigger.movingToggle(false, moving), worn.player, worn.subject, tick);
         worn.wasCrouching = state.isCrouching;
         worn.wasMoving = moving;
         long now = System.currentTimeMillis();
         if (now - worn.triggered > 500 || !worn.player.isPlaying(tick)) {
             worn.triggered = now;
-            worn.clips.handle(Trigger.movingOrIdle(moving, state.isCrouching, false), worn.player, subject, tick);
+            worn.clips.handle(Trigger.movingOrIdle(moving, state.isCrouching, false), worn.player, worn.subject, tick);
         }
     }
 
-    private static boolean visible(String[] words, Worn worn, boolean slim, boolean right) {
+    static boolean visible(String[] words, Worn worn, boolean slim, boolean right) {
         boolean not = words.length > 2 && words[2].equals("negate");
         return not != switch (words[1]) {
             case "slim" -> slim;
@@ -316,7 +246,7 @@ final class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         };
     }
 
-    private static int color(String[] words, Worn worn, int parent) {
+    static int color(String[] words, Worn worn, int parent) {
         if (words[1].equals("rainbow")) {
             long cycle = Math.max(1, Long.parseLong(words[2]));
             return Color.HSBtoRGB(System.currentTimeMillis() % cycle / (float) cycle, 0.8f, 0.8f);
@@ -326,7 +256,7 @@ final class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     }
 
     /** Swings with the same movement as Minecraft's cape: forward, up and down (gravity) and to the sides (strafe). */
-    private static void physics(String[] words, AvatarRenderState state, float[] turn) {
+    static void physics(String[] words, AvatarRenderState state, float[] turn) {
         float strength = Integer.parseInt(words[1]) / 50f * Mth.DEG_TO_RAD;
         String axes = words[2], signs = words[3];
         float forward = state.capeLean / 2 * strength, gravity = state.capeFlap * strength, strafe = state.capeLean2 / 2 * strength;
@@ -349,13 +279,13 @@ final class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         }
     }
 
-    private static void gravity(String[] words, AvatarRenderState state, float[] turn) {
+    static void gravity(String[] words, AvatarRenderState state, float[] turn) {
         int axis = "xyz".indexOf(words[2].charAt(0));
         float pitch = state.xRot - (state.isCrouching ? Mth.RAD_TO_DEG * 0.5f : 0); // the body leans when sneaking
         if (axis >= 0) turn[axis] = -Mth.DEG_TO_RAD * pitch * (words[3].equals("n") ? -1 : 1) * Integer.parseInt(words[1]) / 100;
     }
 
-    private static void orientation(String[] words, AvatarRenderState state, List<RigNode> nodes, int parent, float[] turn) {
+    static void orientation(String[] words, AvatarRenderState state, List<RigNode> nodes, int parent, float[] turn) {
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         turn[0] = Mth.PI;
         if (words[1].equalsIgnoreCase("camera")) {

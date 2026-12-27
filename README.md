@@ -43,6 +43,7 @@ Hats, wings, cloaks, pets and the other LabyMod cosmetics are shown on other pla
 - LabyMod has to be installed and started once, because the `labylib` files are loaded from `%APPDATA%/LabyMod`.
 - To find out what someone wears, the mod sends the UUID of each player within 48 blocks, and your own, to laby.net, and downloads the models and pictures from labymod.net. With a switch off, those players are not looked up.
 - You see your own cosmetics in third person and in the inventory. Buy and choose them in LabyMod or on laby.net; changes are shown within five minutes.
+- As in LabyMod, players far away show fewer of them: the first one on the head, body, arms and legs is always there, the second goes after 16 blocks, and the next ones sooner.
 - Pets walk straight to their owner, also through walls. Name tags on pets, particles, cosmetics on your arm in first person, moving clock hands and items held by cosmetics are not shown.
 
 ## Updates

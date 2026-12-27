@@ -38,7 +38,7 @@ final class CosmeticsTest {
                 "1": {"id": 1, "type": "COSMETIC", "name": "Hat", "options": ["texture", "rgb"], "scale": 1, "attached_to": "HEAD", "texture_type": "TYPE_BOUND", "texture_directory": "1"},
                 "2": {"id": 2, "type": "COSMETIC", "name": "Cloak", "options": [], "scale": 1, "attached_to": "BODY", "texture_type": "USER_BOUND", "texture_directory": "2", "hide_cape": true},
                 "3": {"id": 3, "type": "WALKING_PET", "name": "Pet", "options": ["mojang_uuid"], "scale": 1, "attached_to": "BODY", "texture_type": "MOJANG_BOUND", "move_type": "BOTH"},
-                "4": {"id": 4, "type": "NEW_KIND", "name": "From the future", "options": []},
+                "4": {"id": 4, "type": "NEW_KIND", "name": "From the future", "options": [], "attached_to": "ARM"},
                 "5": {"id": 5, "type": "COSMETIC", "name": "Missing", "options": [], "scale": 1, "attached_to": "BODY", "texture_type": "TYPE_BOUND"}}}""");
         // The hat has a part in the player's colour, a part for another picture, and is moved up by its animation
         put("cosmetics/1/geo.json", model(bone("hat", null, "[-5, 8, -5], \"size\": [10, 2, 10]") + "," + bone("color_0_top", "hat", "[-3, 10, -3], \"size\": [6, 6, 6]") + ","
@@ -79,6 +79,9 @@ final class CosmeticsTest {
         context.takeScreenshot("cosmetics");
         context.runOnClient(mc -> {
             for (UUID id : new UUID[]{LEFT, RIGHT}) for (Object worn : worn(id)) if ((boolean) value(worn, "broken")) throw new AssertionError("could not be drawn");
+            if ((double) value(worn(LEFT).getFirst(), "reach") < 1000 || (double) value(worn(LEFT).getLast(), "reach") != 16) throw new AssertionError("only the second one on the body should disappear far away");
+            Object hat = ((Object[]) value(worn(LEFT).getFirst(), "meshes"))[0];
+            if (((int[]) value(hat, "faceNodes")).length != 12) throw new AssertionError("the hidden part of the hat is still drawn");
             double pet = ((Vec3) value(worn(RIGHT).getFirst(), "position")).distanceTo(mc.level.getPlayerByUUID(RIGHT).position());
             if (pet > 3) throw new AssertionError("the pet is " + pet + " blocks away");
             mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
