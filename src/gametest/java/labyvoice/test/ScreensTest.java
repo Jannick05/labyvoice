@@ -1,5 +1,14 @@
 package labyvoice.test;
 
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import labyvoice.Mutes;
+import java.util.List;
+import java.util.Arrays;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CopyOnWriteArrayList;
+import com.google.gson.JsonObject;
 import de.maxhenkel.voicechat.api.Group;
 import de.maxhenkel.voicechat.gui.CreateGroupScreen;
 import de.maxhenkel.voicechat.gui.EnterPasswordScreen;
@@ -147,6 +156,7 @@ public class ScreensTest implements FabricClientGameTest {
         sending(mic, false, "without the key");
         context.getInput().holdKey(KeyEvents.KEY_PTT);
         context.waitTicks(10);
+        context.waitFor(mc -> mic.isTalking() && sent(mic)); // the sound may be slow to start
         sending(mic, true, "with the key");
         context.getInput().pressKey(options -> options.keyChat);
         context.waitForScreen(ChatScreen.class);
@@ -154,6 +164,7 @@ public class ScreensTest implements FabricClientGameTest {
         sending(mic, false, "in the chat");
         context.setScreen(() -> null);
         context.waitTicks(10);
+        context.waitFor(mc -> mic.isTalking() && sent(mic)); // the sound may be slow to start
         sending(mic, true, "after the chat");
         context.getInput().releaseKey(KeyEvents.KEY_PTT);
         context.waitTicks(20);
@@ -162,11 +173,15 @@ public class ScreensTest implements FabricClientGameTest {
     }
 
     private static void sending(MicThread mic, boolean expected, String when) {
+        System.out.println("LabyVoice mic " + when + ": " + mic.isTalking() + ", " + sent(mic));
+        if (mic.isTalking() != expected || sent(mic) != expected) throw new AssertionError("wrong microphone state " + when);
+    }
+
+    private static boolean sent(MicThread mic) {
         try {
             Field sent = MicThread.class.getDeclaredField("hasSentAudio");
             sent.setAccessible(true);
-            System.out.println("LabyVoice mic " + when + ": " + mic.isTalking() + ", " + sent.getBoolean(mic));
-            if (mic.isTalking() != expected || sent.getBoolean(mic) != expected) throw new AssertionError("wrong microphone state " + when);
+            return sent.getBoolean(mic);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
@@ -211,6 +226,7 @@ public class ScreensTest implements FabricClientGameTest {
         context.takeScreenshot("moved");
         tabList(context, near, far);
         nameTags(context);
+        mutes(context, near, far);
     }
 
     /** With the chat open, quiet players stay in the box, and a click on one of them opens their volume. */
@@ -315,6 +331,72 @@ public class ScreensTest implements FabricClientGameTest {
             context.waitTick();
         }
         context.takeScreenshot("name-tags");
+    }
+
+    /** Tells the server about LabyMod, and shows the mutes it answers with and those from LabyMod's voice server. */
+    private static void mutes(ClientGameTestContext context, UUID byLabyMod, UUID byServer) {
+        List<String> received = new CopyOnWriteArrayList<>();
+        for (var type : List.of(Mutes.LOGIN, Mutes.OLD)) {
+            ServerPlayNetworking.registerGlobalReceiver(type, (message, player) -> received.add(message.type().id() + " " + new String(message.data(), StandardCharsets.ISO_8859_1)));
+        }
+        context.runOnClient(mc -> Mutes.join());
+        context.waitFor(mc -> received.size() == 2);
+        if (!received.equals(List.of("labymod:neo \0\00451.7", "labymod3:main \004INFO\022{\"version\":\"51.7\"}"))) throw new AssertionError(received.toString());
+
+        long now = System.currentTimeMillis();
+        UUID passed = UUID.randomUUID(), old = UUID.randomUUID();
+        // As the server writes it: kind, how many, then player, reason if any, and the end if any
+        ByteBuffer mutes = ByteBuffer.allocate(200).put((byte) 0).put((byte) 3)
+                .putLong(byServer.getMostSignificantBits()).putLong(byServer.getLeastSignificantBits()).put((byte) 1).put((byte) 4).put("spam".getBytes(StandardCharsets.UTF_8)).put((byte) 0)
+                .putLong(passed.getMostSignificantBits()).putLong(passed.getLeastSignificantBits()).put((byte) 0).put((byte) 1).putLong(now - 1000)
+                .putLong(byLabyMod.getMostSignificantBits()).putLong(byLabyMod.getLeastSignificantBits()).put((byte) 0).put((byte) 1).putLong(now + 3_600_000);
+        send(context, Mutes.VOICE, Arrays.copyOf(mutes.array(), mutes.position()));
+        String json = "{\"mute_player\":{\"mute\":true,\"target\":\"" + old + "\"}}";
+        send(context, Mutes.OLD, ("\011voicechat" + (char) json.length() + json).getBytes(StandardCharsets.ISO_8859_1));
+        send(context, Mutes.VOICE, new byte[]{0, 5, 1}); // broken, and must do nothing
+        context.waitFor(mc -> Mutes.by(old) == Mutes.By.SERVER);
+        context.runOnClient(mc -> {
+            if (Mutes.by(byServer) != Mutes.By.SERVER || Mutes.by(byLabyMod) != Mutes.By.SERVER || Mutes.by(passed) != null) throw new AssertionError("wrong mutes from the server");
+            JsonObject meta = new JsonObject();
+            meta.addProperty("mute_time_end", now + 3_600_000);
+            Mutes.labyMod(byLabyMod, meta);
+            if (Mutes.by(byLabyMod) != Mutes.By.LABYMOD || !Mutes.silent(byLabyMod)) throw new AssertionError("not muted by LabyMod");
+            voiceOn(byLabyMod, byServer);
+            Component name = Component.literal("x");
+            if (!TabIcon.add(byLabyMod, name, 0).getString().endsWith("\ue002") || !TabIcon.add(byServer, name, 0).getString().endsWith("\ue003")) throw new AssertionError("wrong icons");
+            if (mc.font.width(TabIcon.add(byLabyMod, name, 0)) != mc.font.width(TabIcon.add(byServer, name, 0))) throw new AssertionError("icons are not below each other");
+            var look = mc.player.getLookAngle();
+            int side = -1;
+            for (UUID id : new UUID[]{byLabyMod, byServer}) {
+                mc.level.getPlayerByUUID(id).setPos(mc.player.getX() + look.x * 3 + look.z * side, mc.player.getY(), mc.player.getZ() + look.z * 3 - look.x * side);
+                side += 2;
+            }
+        });
+        context.getInput().holdKey(options -> options.keyPlayerList);
+        for (int i = 0; i < 10; i++) {
+            context.runOnClient(mc -> voiceOn(byLabyMod, byServer));
+            context.waitTick();
+        }
+        context.takeScreenshot("muted");
+        context.getInput().releaseKey(options -> options.keyPlayerList);
+        context.setScreen(() -> new AdjustVolumesScreen());
+        context.waitTicks(5);
+        context.takeScreenshot("muted-volumes");
+        context.setScreen(() -> null);
+
+        ByteBuffer unmute = ByteBuffer.allocate(17).put((byte) 1).putLong(byServer.getMostSignificantBits()).putLong(byServer.getLeastSignificantBits());
+        send(context, Mutes.VOICE, unmute.array());
+        context.waitFor(mc -> Mutes.by(byServer) == null);
+        context.runOnClient(mc -> {
+            Mutes.labyMod(byLabyMod, new JsonObject());
+            if (Mutes.by(byLabyMod) != Mutes.By.SERVER) throw new AssertionError("the mute from the server is gone too");
+            Mutes.join();
+            if (Mutes.by(byLabyMod) != null) throw new AssertionError("still muted on the next server");
+        });
+    }
+
+    private static void send(ClientGameTestContext context, CustomPacketPayload.Type<Mutes.Message> type, byte[] data) {
+        context.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ServerPlayNetworking.send(mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst(), new Mutes.Message(type, data))));
     }
 
     private static void voiceOn(UUID... players) {

@@ -146,6 +146,7 @@ final class Voice extends VoiceClientListenerAdapter {
     public void onDisconnected(DisconnectType type, String reason) {
         authenticated = false;
         users.clear();
+        Mutes.forget();
         synchronized (decoders) {
             decoders.values().forEach(OpusCodec::destroy);
             decoders.clear();
@@ -164,7 +165,13 @@ final class Voice extends VoiceClientListenerAdapter {
     @Override
     public void onPlayerDiscovered(UUID player, JsonObject meta) {
         users.add(player);
+        Mutes.labyMod(player, meta);
         LabyVoice.LOG.info("{} nearby players use LabyMod voice chat", users.size());
+    }
+
+    @Override
+    public void onUpdateMeta(UUID player, JsonObject meta) {
+        Mutes.labyMod(player, meta);
     }
 
     @Override
@@ -178,7 +185,7 @@ final class Voice extends VoiceClientListenerAdapter {
 
     @Override
     public void onAudioReceived(UUID player, byte[] packet) {
-        if (packet.length <= Long.BYTES || !nearby.contains(player)) return;
+        if (packet.length <= Long.BYTES || !nearby.contains(player) || Mutes.silent(player)) return;
         short[] audio;
         synchronized (decoders) {
             OpusCodec decoder = decoders.get(player);

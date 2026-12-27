@@ -60,6 +60,7 @@ public class LabyVoice implements ClientModInitializer {
         }
         // shortcut: Fabric Loader internal API, replace it if a loader update removes addToClassPath
         FabricLauncherBase.getLauncher().addToClassPath(jar, "net.labymod.voice.", "net.labymod.opus.");
+        Mutes.register();
         Compat.registerHud();
         TalkersScreen.addButton();
         VolumeScreen.addClicks();
@@ -103,6 +104,7 @@ public class LabyVoice implements ClientModInitializer {
             session = client;
             ticks = 0;
             deactivate(client);
+            Mutes.join();
         }
         if (ticks < SVC_WAIT) return;
 
@@ -122,6 +124,7 @@ public class LabyVoice implements ClientModInitializer {
                 nearby.put(player.getUUID(), player.getScoreboardName());
             }
         }
+        Mutes.friends = FriendsSetup.online();
         ServerAddress address = ServerAddress.parseString(server.ip);
         voice.update(address.getHost(), address.getPort(), nearby.keySet());
         if (active) list(nearby);

@@ -14,6 +14,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** Finds LabyMod's files for the friend list and starts it. Apart from Friends, which cannot load before the files are found. */
@@ -53,6 +56,10 @@ final class FriendsSetup {
         } catch (IOException | IllegalArgumentException e) {
             return List.of();
         }
+    }
+
+    static Set<UUID> online() {
+        return friends == null ? Set.of() : friends.list().stream().filter(Friends.Friend::online).map(friend -> friend.id).collect(Collectors.toSet());
     }
 
     private static void start(String host, int port, Voice.Login login) {

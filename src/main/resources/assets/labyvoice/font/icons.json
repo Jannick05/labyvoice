@@ -1,6 +1,6 @@
 {
   "providers": [
-    { "type": "bitmap", "file": "labyvoice:font/icons.png", "ascent": 7, "height": 8, "chars": ["\ue000\ue001"] },
+    { "type": "bitmap", "file": "labyvoice:font/icons.png", "ascent": 7, "height": 8, "chars": ["\ue000\ue001\ue002\ue003"] },
     { "type": "space", "advances": { "\ue010": 1, "\ue011": 2, "\ue012": 4, "\ue013": 8, "\ue014": 16, "\ue015": 32, "\ue016": 64, "\ue017": 128 } }
   ]
 }

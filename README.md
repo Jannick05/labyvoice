@@ -12,6 +12,8 @@ An add-on for [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat) th
 - When you or someone nearby talks, the name and head are shown with a green ring, yourself at the top. Open the chat (T) and click a player in the box to change their volume. While the chat is open, players stay in the box for 30 seconds after they have talked.
 - Press `LabyLink: widget and range` in Simple Voice Chat's menu to move the box and to choose how far away you can hear LabyMod users (8-100 blocks; full volume for the first half of the way, as in LabyMod). The range only changes what you hear, and the server still has to show you the player.
 - In the player list (Tab), a speaker to the right marks those who have voice chat on: grey when quiet, green with sound waves when talking. The same icons are beside the name tags instead of Simple Voice Chat's own, with a red cross for those who have turned voice chat off. LabyMod only tells about players nearby, so other LabyMod users get no icon.
+- Players who are muted have a cross over a coloured speaker: red when LabyMod has muted them everywhere, gold when the server you play on has. The list with volumes says it in words. As in LabyMod you do not hear them, unless they are your LabyMod friend and online.
+- Servers only send their mutes to LabyMod users, so LabyLink tells every server you join that you use LabyMod. The server may then also send things that only LabyMod can show.
 - The box and the icons are hidden together with Simple Voice Chat's own icons.
 - While the chat or another menu is open, your microphone is off, also on servers with Simple Voice Chat.
 - On servers with Simple Voice Chat, the voice chat in LabyLink pauses. Groups and recording do not work with LabyMod users.
